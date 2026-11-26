@@ -1,0 +1,687 @@
+import * as React from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  Download,
+  Eye,
+  LayoutGrid,
+  List,
+  Pencil,
+  Phone,
+  Plus,
+  Printer,
+  Receipt,
+  Search,
+  Trash2,
+  Users,
+} from 'lucide-react';
+import { useErpStore } from '@/store/useErpStore';
+import type { Student, StudentStatus } from '@/types/erp';
+import { calculateStudentLedgerSummary } from '@/lib/accounting';
+import { exportToCsv } from '@/lib/exportUtils';
+import { getCurrentMonthIso, getMonthLabel } from '@/lib/dateUtils';
+import { isAdminRole } from '@/lib/permissions';
+import { formatCurrency } from '@/lib/utils';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { DataTable } from '@/components/shared/DataTable';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { StatusBadge } from '@/components/shared/StatusBadge';
+import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { toast } from 'sonner';
+
+export function StudentsDirectoryPage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const session = useErpStore((s) => s.session);
+  const selectedCampusId = useErpStore((s) => s.selectedCampusId);
+  const campuses = useErpStore((s) => s.campuses);
+  const classes = useErpStore((s) => s.classes);
+  const sections = useErpStore((s) => s.sections);
+  const staff = useErpStore((s) => s.staff);
+  const students = useErpStore((s) => s.students);
+  const feeLedger = useErpStore((s) => s.feeLedger);
+  const studentAttendance = useErpStore((s) => s.studentAttendance);
+  const settings = useErpStore((s) => s.settings);
+
+  const openAddStudentModal = useErpStore((s) => s.openAddStudentModal);
+  const openEditStudentModal = useErpStore((s) => s.openEditStudentModal);
+  const deleteStudent = useErpStore((s) => s.deleteStudent);
+
+  const adminMode = isAdminRole(session.role);
+  const perms = settings.teacherPermissions;
+  const canAdd = adminMode || perms.canAddStudent;
+  const canEdit = adminMode || perms.canEditStudent;
+  const canViewFees = adminMode || perms.canViewFees;
+  const canReceiveFee = adminMode || perms.canReceiveFee;
+
+  const teacherRecord = staff.find((m) => m.id === session.linkedTeacherId);
+  const assignedClassIds = React.useMemo(
+    () => new Set(teacherRecord?.assignedClassIds ?? []),
+    [teacherRecord]
+  );
+
+  // View toggle & shared persistent filters across Grid / List view
+  const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('grid');
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [classFilter, setClassFilter] = React.useState('all');
+  const [sectionFilter, setSectionFilter] = React.useState('all');
+  const [statusFilter, setStatusFilter] = React.useState<'all' | StudentStatus>('all');
+  const [feeFilter, setFeeFilter] = React.useState<string>('all');
+  const [sortBy, setSortBy] = React.useState<'roll' | 'name' | 'balance'>('roll');
+  const [deleteTarget, setDeleteTarget] = React.useState<Student | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
+
+  const currentMonthLabel = getMonthLabel(getCurrentMonthIso());
+
+  const availableClasses = React.useMemo(() => {
+    return classes.filter((c) => {
+      if (!adminMode && !assignedClassIds.has(c.id)) return false;
+      if (selectedCampusId !== 'all' && c.campusId !== selectedCampusId) return false;
+      return true;
+    });
+  }, [classes, adminMode, assignedClassIds, selectedCampusId]);
+
+  React.useEffect(() => {
+    if (searchParams.get('action') === 'add' && canAdd) {
+      openAddStudentModal();
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, canAdd, openAddStudentModal, setSearchParams]);
+
+  // Precompute student metrics for Grid & List views
+  const enrichedStudents = React.useMemo(() => {
+    return students
+      .filter((s) => {
+        if (!adminMode && !assignedClassIds.has(s.classId)) return false;
+        if (selectedCampusId !== 'all' && s.campusId !== selectedCampusId) return false;
+        if (classFilter !== 'all' && s.classId !== classFilter) return false;
+        if (sectionFilter !== 'all' && s.sectionId !== sectionFilter) return false;
+        if (statusFilter !== 'all' && s.status !== statusFilter) return false;
+        return true;
+      })
+      .map((s) => {
+        const cls = classes.find((c) => c.id === s.classId);
+        const sec = sections.find((sc) => sc.id === s.sectionId);
+        const summary = calculateStudentLedgerSummary(
+          feeLedger.filter((e) => e.studentId === s.id),
+          s.advanceBalance
+        );
+        const attRecs = studentAttendance.filter((a) => a.studentId === s.id);
+        const attPresent = attRecs.filter(
+          (a) => a.status === 'present' || a.status === 'late'
+        ).length;
+        const attRate =
+          attRecs.length > 0 ? Math.round((attPresent / attRecs.length) * 100) : 100;
+        const monthlyFee = s.monthlyFeeOverride ?? cls?.monthlyFee ?? settings.defaultMonthlyFee;
+        return {
+          student: s,
+          className: cls?.name ?? '—',
+          sectionName: sec?.name ?? '—',
+          summary,
+          attRate,
+          monthlyFee,
+        };
+      })
+      .filter((item) => {
+        if (feeFilter !== 'all' && item.summary.displayFeeStatus !== feeFilter) return false;
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return true;
+        const s = item.student;
+        return (
+          `${s.firstName} ${s.lastName}`.toLowerCase().includes(q) ||
+          s.admissionNo.toLowerCase().includes(q) ||
+          s.guardian.fatherName.toLowerCase().includes(q) ||
+          s.guardian.guardianPhone.toLowerCase().includes(q) ||
+          String(s.rollNo) === q
+        );
+      })
+      .sort((a, b) => {
+        if (sortBy === 'name') {
+          return `${a.student.firstName} ${a.student.lastName}`.localeCompare(
+            `${b.student.firstName} ${b.student.lastName}`
+          );
+        }
+        if (sortBy === 'balance') {
+          return b.summary.remainingBalance - a.summary.remainingBalance;
+        }
+        if (a.student.classId !== b.student.classId) {
+          return a.student.classId.localeCompare(b.student.classId);
+        }
+        return a.student.rollNo - b.student.rollNo;
+      });
+  }, [
+    students,
+    adminMode,
+    assignedClassIds,
+    selectedCampusId,
+    classFilter,
+    sectionFilter,
+    statusFilter,
+    feeFilter,
+    searchQuery,
+    sortBy,
+    classes,
+    sections,
+    feeLedger,
+    studentAttendance,
+    settings.defaultMonthlyFee,
+  ]);
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      'al_miftah_students_directory',
+      [
+        'Admission No',
+        'Roll No',
+        'Student Name',
+        'Father Name',
+        'Class',
+        'Section',
+        'Phone',
+        'Monthly Fee',
+        'Attendance %',
+        'Fee Status',
+        'Fee Balance',
+        'Status',
+      ],
+      enrichedStudents.map(({ student: s, className, sectionName, summary, attRate, monthlyFee }) => [
+        s.admissionNo,
+        s.rollNo,
+        `${s.firstName} ${s.lastName}`,
+        s.guardian.fatherName,
+        className,
+        sectionName,
+        s.guardian.guardianPhone,
+        monthlyFee,
+        `${attRate}%`,
+        summary.displayFeeStatus,
+        summary.remainingBalance,
+        s.status,
+      ])
+    );
+    toast.success(`Exported ${enrichedStudents.length} students to CSV`);
+  };
+
+  type EnrichedRow = (typeof enrichedStudents)[number];
+
+  const columns: ColumnDef<EnrichedRow, unknown>[] = [
+    {
+      id: 'rollNo',
+      header: 'Roll #',
+      accessorFn: (r) => r.student.rollNo,
+      cell: ({ row }) => (
+        <div>
+          <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-lg bg-[#EFF6FF] px-2 font-mono text-xs font-bold text-[#1E40AF] tabular-nums">
+            #{row.original.student.rollNo}
+          </span>
+          <div className="mt-0.5 font-mono text-[10px] text-[#64748B]">
+            {row.original.student.admissionNo}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'studentName',
+      header: 'Student & Father',
+      accessorFn: (r) => `${r.student.firstName} ${r.student.lastName}`,
+      cell: ({ row }) => {
+        const s = row.original.student;
+        return (
+          <div className="flex items-center gap-2.5">
+            <img
+              src={s.photoUrl}
+              alt={`${s.firstName} ${s.lastName}`}
+              referrerPolicy="no-referrer"
+              className="h-9 w-9 rounded-full border border-[#E2E8F0] object-cover shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="font-semibold text-[#17233B] truncate">
+                {s.firstName} {s.lastName}
+              </div>
+              <div className="text-xs text-[#64748B] truncate">
+                S/O · D/O {s.guardian.fatherName} · {s.guardian.guardianPhone}
+              </div>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      id: 'classSection',
+      header: 'Class & Section',
+      accessorFn: (r) => r.className,
+      cell: ({ row }) => (
+        <div className="text-xs">
+          <div className="font-semibold text-[#17233B]">{row.original.className}</div>
+          <div className="text-[#64748B]">{row.original.sectionName}</div>
+        </div>
+      ),
+    },
+    {
+      id: 'attendance',
+      header: 'Attendance',
+      accessorFn: (r) => r.attRate,
+      cell: ({ row }) => (
+        <span
+          className={`font-mono text-xs font-bold tabular-nums ${
+            row.original.attRate >= 85
+              ? 'text-[#16A34A]'
+              : row.original.attRate >= 70
+              ? 'text-[#D97706]'
+              : 'text-[#DC2626]'
+          }`}
+        >
+          {row.original.attRate}%
+        </span>
+      ),
+    },
+    ...(canViewFees
+      ? ([
+          {
+            id: 'feeStatus',
+            header: 'Fee Status',
+            accessorFn: (r: EnrichedRow) => r.summary.remainingBalance,
+            cell: ({ row }: { row: { original: EnrichedRow } }) => {
+              const { summary, monthlyFee } = row.original;
+              return (
+                <div className="space-y-0.5">
+                  <StatusBadge label={summary.displayFeeStatus} />
+                  <div className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                    {summary.remainingBalance > 0
+                      ? `Due: ${formatCurrency(summary.remainingBalance, settings.currencySymbol)}`
+                      : `Fee: ${formatCurrency(monthlyFee, settings.currencySymbol)}`}
+                  </div>
+                </div>
+              );
+            },
+          },
+        ] as ColumnDef<EnrichedRow, unknown>[])
+      : []),
+    {
+      id: 'status',
+      header: 'Status',
+      accessorFn: (r) => r.student.status,
+      cell: ({ row }) => <StatusBadge label={row.original.student.status} />,
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      enableSorting: false,
+      cell: ({ row }) => {
+        const s = row.original.student;
+        return (
+          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <Button
+              size="icon"
+              variant="ghost"
+              title="Open Profile"
+              onClick={() => navigate(`/students/${s.id}`)}
+            >
+              <Eye className="h-4 w-4 text-[#2563EB]" />
+            </Button>
+            {canEdit && (
+              <Button
+                size="icon"
+                variant="ghost"
+                title="Edit Student"
+                onClick={() => openEditStudentModal(s)}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            )}
+            {canReceiveFee && (
+              <Button
+                size="icon"
+                variant="ghost"
+                title="Receive Fee"
+                onClick={() => navigate(`/cash-desk?studentId=${s.id}`)}
+              >
+                <Receipt className="h-4 w-4 text-[#16A34A]" />
+              </Button>
+            )}
+            {adminMode && (
+              <Button
+                size="icon"
+                variant="ghost"
+                title="Delete Student"
+                onClick={() => setDeleteTarget(s)}
+              >
+                <Trash2 className="h-4 w-4 text-[#DC2626]" />
+              </Button>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteStudent(deleteTarget.id);
+      toast.success(`Deleted ${deleteTarget.firstName} ${deleteTarget.lastName}`);
+      setDeleteTarget(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to delete student.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Students Directory"
+        description={
+          adminMode
+            ? `Manage all ${enrichedStudents.length} enrolled students across Grid & List views.`
+            : `Showing ${enrichedStudents.length} students assigned to your classes.`
+        }
+        breadcrumbs={[{ label: adminMode ? 'Super Admin' : 'Teacher Portal' }, { label: 'Students' }]}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Grid / List View Switcher */}
+            <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-white p-0.5 no-print">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  viewMode === 'grid'
+                    ? 'bg-[#25205B] text-white'
+                    : 'text-[#64748B] hover:text-[#17233B]'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Grid View
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  viewMode === 'list'
+                    ? 'bg-[#25205B] text-white'
+                    : 'text-[#64748B] hover:text-[#17233B]'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                List View
+              </button>
+            </div>
+
+            <Button variant="outline" onClick={handleExportCsv}>
+              <Download className="h-4 w-4" />
+              Export CSV
+            </Button>
+            <Button variant="outline" onClick={() => window.print()}>
+              <Printer className="h-4 w-4" />
+              Print
+            </Button>
+            {canAdd && (
+              <Button variant="primary" onClick={openAddStudentModal}>
+                <Plus className="h-4 w-4" />
+                Add Student
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      {/* Shared Search + Filter + Sort Bar */}
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs no-print">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+          <Input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by name, roll #, admission #, father name, or phone..."
+            className="pl-9"
+          />
+        </div>
+        <div className="w-full sm:w-40">
+          <Select
+            aria-label="Filter Class"
+            value={classFilter}
+            onChange={(e) => {
+              setClassFilter(e.target.value);
+              setSectionFilter('all');
+            }}
+            options={[
+              { value: 'all', label: 'All Classes' },
+              ...availableClasses.map((c) => ({
+                value: c.id,
+                label: `${c.name} (${campuses.find((cp) => cp.id === c.campusId)?.code ?? ''})`,
+              })),
+            ]}
+          />
+        </div>
+        <div className="w-full sm:w-40">
+          <Select
+            aria-label="Filter Section"
+            value={sectionFilter}
+            onChange={(e) => setSectionFilter(e.target.value)}
+            options={[
+              { value: 'all', label: 'All Sections' },
+              ...sections
+                .filter((s) => classFilter === 'all' || s.classId === classFilter)
+                .map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
+        </div>
+        {canViewFees && (
+          <div className="w-full sm:w-36">
+            <Select
+              aria-label="Filter Fee Status"
+              value={feeFilter}
+              onChange={(e) => setFeeFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All Fee States' },
+                { value: 'Paid', label: 'Paid' },
+                { value: 'Partial Paid', label: 'Partial Paid' },
+                { value: 'Unpaid', label: 'Unpaid' },
+                { value: 'Advance Payment', label: 'Advance Payment' },
+              ]}
+            />
+          </div>
+        )}
+        <div className="w-full sm:w-32">
+          <Select
+            aria-label="Filter Status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as 'all' | StudentStatus)}
+            options={[
+              { value: 'all', label: 'All Status' },
+              { value: 'active', label: 'Active' },
+              { value: 'inactive', label: 'Inactive' },
+              { value: 'archived', label: 'Archived' },
+            ]}
+          />
+        </div>
+        <div className="w-full sm:w-36">
+          <Select
+            aria-label="Sort By"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'roll' | 'name' | 'balance')}
+            options={[
+              { value: 'roll', label: 'Sort: Roll #' },
+              { value: 'name', label: 'Sort: Name' },
+              ...(canViewFees ? [{ value: 'balance', label: 'Sort: Fee Balance' }] : []),
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Empty state if academy has 0 students */}
+      {students.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="No Students Added Yet"
+          description="Your academy directory is clean and ready. Enroll your first student to start tracking attendance, fee receipts, and complaints."
+          actionLabel={canAdd ? 'Add First Student' : undefined}
+          onAction={canAdd ? openAddStudentModal : undefined}
+        />
+      ) : viewMode === 'grid' ? (
+        /* GRID VIEW */
+        enrichedStudents.length === 0 ? (
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-10 text-center text-sm text-[#64748B]">
+            No students match the selected search or filter criteria.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {enrichedStudents.map(({ student: s, className, sectionName, summary, attRate, monthlyFee }) => (
+              <div
+                key={s.id}
+                onClick={() => navigate(`/students/${s.id}`)}
+                className="group flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-[#2563EB]/50 hover:shadow-md cursor-pointer"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={s.photoUrl}
+                        alt={`${s.firstName} ${s.lastName}`}
+                        referrerPolicy="no-referrer"
+                        className="h-12 w-12 rounded-xl border border-[#E2E8F0] object-cover shrink-0 bg-[#F8FAFC]"
+                      />
+                      <div className="min-w-0">
+                        <h3 className="font-display text-sm font-bold text-[#0B1736] truncate group-hover:text-[#2563EB]">
+                          {s.firstName} {s.lastName}
+                        </h3>
+                        <div className="text-xs text-[#64748B] truncate">
+                          S/O {s.guardian.fatherName}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5">
+                          <span className="rounded-md bg-[#EFF6FF] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1E40AF] tabular-nums">
+                            Roll #{s.rollNo}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#64748B]">
+                            {s.admissionNo}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <StatusBadge label={s.status} />
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#F8FAFC] p-2.5 text-xs">
+                    <div>
+                      <div className="text-[10px] text-[#64748B]">Class &amp; Section</div>
+                      <div className="font-semibold text-[#17233B] truncate">{className}</div>
+                      <div className="text-[11px] text-[#64748B] truncate">{sectionName}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#64748B]">Attendance</div>
+                      <div
+                        className={`font-mono text-sm font-bold tabular-nums ${
+                          attRate >= 85
+                            ? 'text-[#16A34A]'
+                            : attRate >= 70
+                            ? 'text-[#D97706]'
+                            : 'text-[#DC2626]'
+                        }`}
+                      >
+                        {attRate}%
+                      </div>
+                      <div className="text-[11px] text-[#64748B] truncate">{currentMonthLabel}</div>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#64748B]">
+                      <Phone className="h-3 w-3 text-[#2563EB]" />
+                      {s.guardian.guardianPhone}
+                    </span>
+                    {canViewFees && <StatusBadge label={summary.displayFeeStatus} />}
+                  </div>
+
+                  {canViewFees && (
+                    <div className="mt-2 flex items-center justify-between border-t border-[#F1F5F9] pt-2 text-xs">
+                      <span className="text-[#64748B]">
+                        Monthly: {formatCurrency(monthlyFee, settings.currencySymbol)}
+                      </span>
+                      <span
+                        className={`font-mono font-bold tabular-nums ${
+                          summary.remainingBalance > 0 ? 'text-[#DC2626]' : 'text-[#16A34A]'
+                        }`}
+                      >
+                        {summary.remainingBalance > 0
+                          ? `Due ${formatCurrency(summary.remainingBalance, settings.currencySymbol)}`
+                          : 'Cleared'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className="mt-3 flex items-center justify-end gap-1 border-t border-[#E2E8F0] pt-2.5 no-print"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => navigate(`/students/${s.id}`)}
+                  >
+                    <Eye className="h-3.5 w-3.5 text-[#2563EB]" />
+                    Profile
+                  </Button>
+                  {canEdit && (
+                    <Button size="sm" variant="ghost" onClick={() => openEditStudentModal(s)}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  )}
+                  {canReceiveFee && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate(`/cash-desk?studentId=${s.id}`)}
+                    >
+                      <Receipt className="h-3.5 w-3.5 text-[#16A34A]" />
+                      Fee
+                    </Button>
+                  )}
+                  {adminMode && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      title="Delete Student"
+                      onClick={() => setDeleteTarget(s)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-[#DC2626]" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : (
+        /* LIST VIEW */
+        <DataTable
+          data={enrichedStudents}
+          columns={columns}
+          onRowClick={(row) => navigate(`/students/${row.student.id}`)}
+          hideSearch
+          pageSize={15}
+        />
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmationDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}
+        title={`Delete ${deleteTarget?.firstName} ${deleteTarget?.lastName}?`}
+        description="This permanently removes the student from the directory, attendance register, and complaints list."
+        confirmLabel={deleting ? 'Deleting...' : 'Delete Student'}
+        destructive
+        onConfirm={() => {
+          void handleConfirmDelete();
+        }}
+      />
+    </div>
+  );
+}

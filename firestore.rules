@@ -1,0 +1,399 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions (Eight Pillars Hardened Security)
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isBootstrapOwner() {
+      return isSignedIn()
+        && request.auth.token.email == 'growmoreinstitute.pk@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasUserDoc() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return hasUserDoc() && userDoc().status == 'active';
+    }
+
+    function isAdmin() {
+      return isBootstrapOwner()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)))
+        || (isActiveUser() && userDoc().role == 'academy_owner');
+    }
+
+    function isActiveTeacher() {
+      return isActiveUser() && userDoc().role == 'teacher';
+    }
+
+    function teacherAssignedToClass(classId) {
+      return isActiveTeacher()
+        && classId is string
+        && 'assignedClassIds' in userDoc()
+        && userDoc().assignedClassIds is list
+        && classId in userDoc().assignedClassIds;
+    }
+
+    function settingsExists() {
+      return exists(/databases/$(database)/documents/settings/academy);
+    }
+
+    function teacherHasPermission(permKey) {
+      return settingsExists()
+        && 'teacherPermissions' in get(/databases/$(database)/documents/settings/academy).data
+        && get(/databases/$(database)/documents/settings/academy).data.teacherPermissions[permKey] == true;
+    }
+
+    function isValidNonEmptyStr(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isValidOptStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidStudent(data, studentId) {
+      return data.keys().hasAll([
+          'id', 'campusId', 'admissionNo', 'rollNo', 'firstName',
+          'classId', 'sectionId', 'status', 'advanceBalance', 'guardian'
+        ])
+        && data.id == studentId
+        && isValidNonEmptyStr(data.campusId, 64)
+        && isValidNonEmptyStr(data.admissionNo, 64)
+        && data.rollNo is number && data.rollNo >= 0 && data.rollNo <= 99999
+        && isValidNonEmptyStr(data.firstName, 100)
+        && (!('lastName' in data) || isValidOptStr(data.lastName, 100))
+        && isValidNonEmptyStr(data.classId, 64)
+        && isValidOptStr(data.sectionId, 64)
+        && data.status in ['active', 'inactive', 'archived', 'transferred', 'graduated']
+        && data.advanceBalance is number && data.advanceBalance >= 0 && data.advanceBalance <= 10000000
+        && data.guardian is map
+        && isValidNonEmptyStr(data.guardian.fatherName, 120)
+        && isValidOptStr(data.guardian.guardianPhone, 40)
+        && !('loginPassword' in data)
+        && !('password' in data);
+    }
+
+    function isValidTeacher(data, teacherId) {
+      return data.keys().hasAll([
+          'id', 'employeeNo', 'campusId', 'firstName', 'email', 'status', 'assignedClassIds'
+        ])
+        && data.id == teacherId
+        && isValidNonEmptyStr(data.employeeNo, 64)
+        && isValidNonEmptyStr(data.campusId, 64)
+        && isValidNonEmptyStr(data.firstName, 100)
+        && isValidNonEmptyStr(data.email, 160)
+        && data.status in ['active', 'on_leave', 'inactive']
+        && data.assignedClassIds is list
+        && data.assignedClassIds.size() <= 50
+        && !('loginPassword' in data)
+        && !('password' in data);
+    }
+
+    function isValidAttendance(data, attId) {
+      return data.keys().hasAll([
+          'id', 'date', 'campusId', 'classId', 'sectionId', 'studentId', 'status', 'markedBy'
+        ])
+        && data.id == attId
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isValidNonEmptyStr(data.campusId, 64)
+        && isValidNonEmptyStr(data.classId, 64)
+        && isValidOptStr(data.sectionId, 64)
+        && isValidNonEmptyStr(data.studentId, 128)
+        && data.status in ['present', 'absent', 'late', 'leave', 'holiday']
+        && isValidNonEmptyStr(data.markedBy, 120)
+        && (!('remarks' in data) || isValidOptStr(data.remarks, 300));
+    }
+
+    function isValidFeeLedgerEntry(data, entryId) {
+      return data.keys().hasAll([
+          'id', 'studentId', 'campusId', 'date', 'billingMonth', 'type', 'amount', 'description'
+        ])
+        && data.id == entryId
+        && isValidNonEmptyStr(data.studentId, 128)
+        && isValidNonEmptyStr(data.campusId, 64)
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.billingMonth is string && data.billingMonth.matches('^\\d{4}-\\d{2}$')
+        && data.type in [
+          'monthly_tuition', 'admission_fee', 'test_session_fee', 'special_charge',
+          'previous_due', 'discount', 'waiver', 'payment', 'advance_credit',
+          'advance_applied', 'refund', 'reversal'
+        ]
+        && data.amount is number && data.amount > 0 && data.amount <= 10000000
+        && isValidNonEmptyStr(data.description, 300);
+    }
+
+    function isValidComplaint(data, complaintId) {
+      return data.keys().hasAll([
+          'id', 'studentId', 'campusId', 'date', 'title', 'status', 'recordedBy'
+        ])
+        && data.id == complaintId
+        && isValidNonEmptyStr(data.studentId, 128)
+        && isValidNonEmptyStr(data.campusId, 64)
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isValidNonEmptyStr(data.title, 200)
+        && data.status in ['pending', 'in_progress', 'resolved', 'open', 'follow_up', 'recognized']
+        && isValidNonEmptyStr(data.recordedBy, 120);
+    }
+
+    // ===============================================================
+    // Collections
+    // ===============================================================
+
+    // Admins Registry
+    match /admins/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(uid)
+        && (isAdmin() || (isBootstrapOwner() && request.auth.uid == uid))
+        && request.resource.data.uid == uid
+        && isValidNonEmptyStr(request.resource.data.email, 160)
+        && isValidNonEmptyStr(request.resource.data.name, 120);
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // Teacher Email Invites (for Google / first-time sign-in binding)
+    match /teacherInvites/{inviteId} {
+      allow get: if isAdmin()
+        || (isSignedIn() && request.auth.token.email_verified == true && resource.data.email == request.auth.token.email);
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(inviteId) && isAdmin();
+    }
+
+    // User Accounts (Role & Scoped Class Assignments)
+    match /users/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && (
+          isAdmin()
+          || (isBootstrapOwner() && request.auth.uid == uid && request.resource.data.role == 'academy_owner')
+          || (
+            isSignedIn()
+            && request.auth.uid == uid
+            && request.auth.token.email_verified == true
+            && request.resource.data.role == 'teacher'
+            && request.resource.data.status == 'active'
+            && ('inviteId' in request.resource.data)
+            && isValidId(request.resource.data.inviteId)
+            && exists(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId))
+            && get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.email == request.auth.token.email
+            && get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.status == 'active'
+            && request.resource.data.linkedTeacherId == get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.teacherId
+            && request.resource.data.assignedClassIds == get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.assignedClassIds
+          )
+        )
+        && request.resource.data.uid == uid
+        && request.resource.data.role in ['academy_owner', 'teacher']
+        && request.resource.data.status in ['active', 'inactive']
+        && !('password' in request.resource.data)
+        && !('loginPassword' in request.resource.data);
+      allow update: if isValidId(uid)
+        && isAdmin()
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.role in ['academy_owner', 'teacher']
+        && request.resource.data.status in ['active', 'inactive']
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        && !('password' in request.resource.data)
+        && !('loginPassword' in request.resource.data);
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // Global Academy Settings & Academic Structure
+    match /settings/{settingId} {
+      allow get, list: if isAdmin() || isActiveTeacher();
+      allow create, update: if isValidId(settingId)
+        && isAdmin()
+        && isValidNonEmptyStr(request.resource.data.academyName, 160)
+        && isValidNonEmptyStr(request.resource.data.currencySymbol, 20)
+        && request.resource.data.defaultMonthlyFee is number
+        && request.resource.data.defaultMonthlyFee >= 0
+        && request.resource.data.teacherPermissions is map;
+      allow delete: if false;
+    }
+
+    // Students Directory
+    match /students/{studentId} {
+      allow get, list: if isAdmin()
+        || (isActiveTeacher() && teacherAssignedToClass(resource.data.classId));
+      allow create: if isValidId(studentId)
+        && isValidStudent(request.resource.data, studentId)
+        && (
+          isAdmin()
+          || (teacherAssignedToClass(request.resource.data.classId) && teacherHasPermission('canAddStudent'))
+        );
+      allow update: if isValidId(studentId)
+        && isValidStudent(request.resource.data, studentId)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        && (
+          isAdmin()
+          || (
+            teacherAssignedToClass(resource.data.classId)
+            && teacherAssignedToClass(request.resource.data.classId)
+            && (
+              teacherHasPermission('canEditStudent')
+              || (
+                teacherHasPermission('canReceiveFee')
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['advanceBalance', 'activityHistory', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // Teachers Directory
+    match /teachers/{teacherId} {
+      allow get, list: if isAdmin()
+        || (
+          isActiveTeacher()
+          && (
+            resource.data.id == userDoc().linkedTeacherId
+            || resource.data.email == request.auth.token.email
+          )
+        );
+      allow create: if isValidId(teacherId)
+        && isAdmin()
+        && isValidTeacher(request.resource.data, teacherId);
+      allow update: if isValidId(teacherId)
+        && isAdmin()
+        && isValidTeacher(request.resource.data, teacherId)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isAdmin();
+    }
+
+    // Daily Attendance Records (Deterministic ID: YYYY-MM-DD_studentId)
+    match /attendance/{attId} {
+      allow get, list: if isAdmin()
+        || (isActiveTeacher() && teacherAssignedToClass(resource.data.classId));
+      allow create, update: if isValidId(attId)
+        && isValidAttendance(request.resource.data, attId)
+        && (
+          isAdmin()
+          || (teacherAssignedToClass(request.resource.data.classId) && teacherHasPermission('canMarkAttendance'))
+        );
+      allow delete: if isAdmin();
+    }
+
+    // Fee Ledger & Payments
+    match /feeLedger/{entryId} {
+      allow get, list: if isAdmin()
+        || (
+          isActiveTeacher()
+          && (teacherHasPermission('canViewFees') || teacherHasPermission('canReceiveFee'))
+          && ('classId' in resource.data)
+          && teacherAssignedToClass(resource.data.classId)
+        );
+      allow create: if isValidId(entryId)
+        && isValidFeeLedgerEntry(request.resource.data, entryId)
+        && (
+          isAdmin()
+          || (
+            isActiveTeacher()
+            && ('classId' in request.resource.data)
+            && teacherAssignedToClass(request.resource.data.classId)
+            && !('isReversed' in request.resource.data && request.resource.data.isReversed == true)
+            && (
+              (
+                teacherHasPermission('canReceiveFee')
+                && request.resource.data.type in ['payment', 'advance_applied']
+              )
+              || (
+                teacherHasPermission('canAddStudent')
+                && request.resource.data.type in ['monthly_tuition', 'discount', 'previous_due']
+              )
+            )
+          )
+        );
+      allow update: if isValidId(entryId)
+        && isAdmin()
+        && isValidFeeLedgerEntry(request.resource.data, entryId)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if false; // Financial ledger entries are immutable; use Admin reversal workflow
+    }
+
+    // Student Complaints
+    match /complaints/{complaintId} {
+      allow get, list: if isAdmin()
+        || (
+          isActiveTeacher()
+          && ('classId' in resource.data)
+          && teacherAssignedToClass(resource.data.classId)
+        );
+      allow create: if isValidId(complaintId)
+        && isValidComplaint(request.resource.data, complaintId)
+        && (
+          isAdmin()
+          || (
+            isActiveTeacher()
+            && teacherHasPermission('canSubmitComplaints')
+            && ('classId' in request.resource.data)
+            && teacherAssignedToClass(request.resource.data.classId)
+          )
+        );
+      allow update: if isValidId(complaintId)
+        && isValidComplaint(request.resource.data, complaintId)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        && (
+          isAdmin()
+          || (
+            isActiveTeacher()
+            && teacherHasPermission('canSubmitComplaints')
+            && ('classId' in resource.data)
+            && teacherAssignedToClass(resource.data.classId)
+            && (!('classId' in request.resource.data) || teacherAssignedToClass(request.resource.data.classId))
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // Academy Notices
+    match /notices/{noticeId} {
+      allow get, list: if isAdmin() || isActiveTeacher();
+      allow create, update, delete: if isValidId(noticeId) && isAdmin();
+    }
+
+    // Append-Only Audit Logs
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId)
+        && (isAdmin() || isActiveTeacher())
+        && request.resource.data.id == logId
+        && request.resource.data.actorUid == request.auth.uid
+        && isValidNonEmptyStr(request.resource.data.action, 250);
+      allow update, delete: if false;
+    }
+
+    // Connection Probe
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // Default Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

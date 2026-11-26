@@ -1,0 +1,6 @@
+{
+  "name": "Al Miftah Academy ERP",
+  "description": "Enterprise multi-tenant Academy Management ERP & SaaS platform for academic operations, admissions, attendance, examinations, fee accounting, HR, and student/parent portals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

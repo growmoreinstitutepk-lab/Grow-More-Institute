@@ -1,0 +1,1099 @@
+import * as React from 'react';
+import {
+  BookOpen,
+  Building2,
+  CloudUpload,
+  Download,
+  Megaphone,
+  Palette,
+  Plus,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { useErpStore } from '@/store/useErpStore';
+import { ASSETS } from '@/data/defaults';
+import {
+  downloadLocalBackupJson,
+  inspectLocalStorageForDemoData,
+} from '@/lib/demoCleanup';
+import { migrateCustomRecordsToFirestore } from '@/services/firestoreErp';
+import { formatCurrency, formatDate } from '@/lib/utils';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
+import { PWAInstallButton } from '@/components/shared/PWAInstallButton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
+import { Switch, Textarea } from '@/components/ui/controls';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { toast } from 'sonner';
+
+const TEACHER_PERMISSION_ITEMS: {
+  key: keyof ReturnType<typeof useErpStore.getState>['settings']['teacherPermissions'];
+  label: string;
+  description: string;
+}[] = [
+  {
+    key: 'canAddStudent',
+    label: 'Teachers Can Add New Students',
+    description: 'Allows teachers to enroll students into their assigned classes.',
+  },
+  {
+    key: 'canEditStudent',
+    label: 'Teachers Can Edit Student Records',
+    description: 'Allows teachers to update student details & guardian contacts.',
+  },
+  {
+    key: 'canMarkAttendance',
+    label: 'Teachers Can Mark Attendance',
+    description: 'Enables daily attendance marking for assigned classes.',
+  },
+  {
+    key: 'canViewFees',
+    label: 'Teachers Can View Fee Status',
+    description: 'Displays student fee status & balances on Teacher Portal.',
+  },
+  {
+    key: 'canReceiveFee',
+    label: 'Teachers Can Receive Fee Payments',
+    description: 'Enables the Receive Fee / Receipt Desk for teachers.',
+  },
+  {
+    key: 'canSubmitComplaints',
+    label: 'Teachers Can Submit Complaints',
+    description: 'Allows logging and updating student complaints.',
+  },
+];
+
+export function SettingsPage() {
+  const settings = useErpStore((s) => s.settings);
+  const session = useErpStore((s) => s.session);
+  const campuses = useErpStore((s) => s.campuses);
+  const classes = useErpStore((s) => s.classes);
+  const sections = useErpStore((s) => s.sections);
+  const academicYears = useErpStore((s) => s.academicYears);
+  const auditLogs = useErpStore((s) => s.auditLogs);
+  const notices = useErpStore((s) => s.notices);
+
+  const updateSettings = useErpStore((s) => s.updateSettings);
+  const updateTeacherPermissions = useErpStore((s) => s.updateTeacherPermissions);
+  const addCampus = useErpStore((s) => s.addCampus);
+  const updateCampus = useErpStore((s) => s.updateCampus);
+  const setCurrentAcademicYear = useErpStore((s) => s.setCurrentAcademicYear);
+  const addClass = useErpStore((s) => s.addClass);
+  const updateClass = useErpStore((s) => s.updateClass);
+  const deleteClass = useErpStore((s) => s.deleteClass);
+  const addSection = useErpStore((s) => s.addSection);
+  const deleteSection = useErpStore((s) => s.deleteSection);
+  const createStarterClasses = useErpStore((s) => s.createStarterClasses);
+  const addNotice = useErpStore((s) => s.addNotice);
+  const deleteNotice = useErpStore((s) => s.deleteNotice);
+
+  const [form, setForm] = React.useState(settings);
+  const [saving, setSaving] = React.useState(false);
+  const [migrating, setMigrating] = React.useState(false);
+
+  // Add class & section state
+  const [newClassName, setNewClassName] = React.useState('');
+  const [newClassCampusId, setNewClassCampusId] = React.useState(campuses[0]?.id ?? 'camp_main');
+  const [newClassFee, setNewClassFee] = React.useState(settings.defaultMonthlyFee || 8500);
+  const [classFeeDrafts, setClassFeeDrafts] = React.useState<Record<string, string>>({});
+  const [savingFeeClassId, setSavingFeeClassId] = React.useState<string | null>(null);
+  const [newSectionByClass, setNewSectionByClass] = React.useState<Record<string, string>>({});
+  const [deleteClassTarget, setDeleteClassTarget] = React.useState<{ id: string; name: string } | null>(null);
+
+  // Campus management state
+  const [newCampusName, setNewCampusName] = React.useState('');
+  const [newCampusCode, setNewCampusCode] = React.useState('');
+  const [newCampusPhone, setNewCampusPhone] = React.useState('');
+  const [newCampusAddress, setNewCampusAddress] = React.useState('');
+  const [campusDrafts, setCampusDrafts] = React.useState<
+    Record<string, { name: string; phone: string; address: string }>
+  >({});
+  const [savingCampusId, setSavingCampusId] = React.useState<string | null>(null);
+
+  // Academy Notice state
+  const [noticeTitle, setNoticeTitle] = React.useState('');
+  const [noticeBody, setNoticeBody] = React.useState('');
+  const [noticeAudience, setNoticeAudience] = React.useState<'all' | 'teachers' | 'parents'>('all');
+  const [postingNotice, setPostingNotice] = React.useState(false);
+
+  const localInspection = React.useMemo(() => inspectLocalStorageForDemoData(), []);
+  const customTotal =
+    localInspection.customCounts.students +
+    localInspection.customCounts.staff +
+    localInspection.customCounts.attendance +
+    localInspection.customCounts.feeLedger +
+    localInspection.customCounts.complaints +
+    localInspection.customCounts.notices;
+
+  React.useEffect(() => {
+    setForm(settings);
+  }, [settings]);
+
+  React.useEffect(() => {
+    const next: Record<string, string> = {};
+    for (const c of classes) next[c.id] = String(c.monthlyFee);
+    setClassFeeDrafts(next);
+  }, [classes]);
+
+  React.useEffect(() => {
+    const next: Record<string, { name: string; phone: string; address: string }> = {};
+    for (const cp of campuses) {
+      next[cp.id] = { name: cp.name, phone: cp.phone, address: cp.address };
+    }
+    setCampusDrafts(next);
+  }, [campuses]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await updateSettings(form);
+      toast.success('Academy settings saved to Firebase');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to save settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newClassName.trim()) {
+      toast.error('Enter a class name.');
+      return;
+    }
+    try {
+      await addClass({
+        campusId: newClassCampusId,
+        name: newClassName.trim(),
+        order: classes.length + 1,
+        monthlyFee: Number(newClassFee) || settings.defaultMonthlyFee,
+        admissionFee: 5000,
+        testSessionFee: 1500,
+        capacity: 30,
+        groupIds: ['grp_sci_bio'],
+      });
+      toast.success(`Added class ${newClassName.trim()}`);
+      setNewClassName('');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to add class');
+    }
+  };
+
+  const handleCreateStarterClasses = async () => {
+    try {
+      await createStarterClasses();
+      toast.success('Starter classes (Class 9 & Class 10) added to Firebase');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to create starter classes');
+    }
+  };
+
+  const handlePublishNotice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noticeTitle.trim() || !noticeBody.trim()) {
+      toast.error('Enter both notice title and message.');
+      return;
+    }
+    setPostingNotice(true);
+    try {
+      await addNotice({
+        campusId: campuses[0]?.id ?? 'camp_main',
+        title: noticeTitle.trim(),
+        body: noticeBody.trim(),
+        audience: noticeAudience,
+        channel: 'Portal Notice',
+        author: session.name,
+        category: 'General',
+      });
+      toast.success('Notice published to dashboard');
+      setNoticeTitle('');
+      setNoticeBody('');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to publish notice');
+    } finally {
+      setPostingNotice(false);
+    }
+  };
+
+  const handleExportJson = () => {
+    const state = useErpStore.getState();
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      students: state.students,
+      classes: state.classes,
+      sections: state.sections,
+      feeLedger: state.feeLedger,
+      staff: state.staff,
+      studentAttendance: state.studentAttendance,
+      disciplineRecords: state.disciplineRecords,
+      notices: state.notices,
+      settings: state.settings,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `al_miftah_firebase_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Exported live Firebase JSON backup');
+  };
+
+  const handleMigrateCustomLocalRecords = async () => {
+    if (customTotal === 0) {
+      toast.info('No custom browser-local records remain to migrate.');
+      return;
+    }
+    setMigrating(true);
+    try {
+      const count = await migrateCustomRecordsToFirestore(localInspection.customRecords);
+      toast.success(`Migrated ${count} custom record(s) to Cloud Firestore`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Migration failed');
+    } finally {
+      setMigrating(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Academy Settings"
+        description="Configure academy branding, classes & sections, default monthly fees, teacher portal permissions, notices, and Firebase backups."
+        breadcrumbs={[{ label: 'Al Miftah Academy' }, { label: 'Settings' }]}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <PWAInstallButton variant="card" />
+            <Button variant="outline" onClick={handleExportJson}>
+              <Download className="h-4 w-4" />
+              Export Backup
+            </Button>
+          </div>
+        }
+      />
+
+      <Tabs defaultValue="academy">
+        <TabsList className="w-full justify-start overflow-x-auto">
+          <TabsTrigger value="academy">Academy &amp; Theme</TabsTrigger>
+          <TabsTrigger value="classes">Classes &amp; Sections</TabsTrigger>
+          <TabsTrigger value="fees">Fee &amp; Attendance Rules</TabsTrigger>
+          <TabsTrigger value="permissions">Teacher Permissions</TabsTrigger>
+          <TabsTrigger value="notices">Notices ({notices.length})</TabsTrigger>
+          <TabsTrigger value="data">Backup &amp; Activity Logs</TabsTrigger>
+        </TabsList>
+
+        {/* Academy Profile & Theme */}
+        <TabsContent value="academy" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Academy Details, Logo &amp; Theme Accent</CardTitle>
+              <CardDescription>Displayed in the sidebar, receipts, and printed reports</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSave} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Academy Name</Label>
+                  <Input
+                    value={form.academyName}
+                    onChange={(e) => setForm((f) => ({ ...f, academyName: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Tagline / Motto</Label>
+                  <Input
+                    value={form.tagline}
+                    onChange={(e) => setForm((f) => ({ ...f, tagline: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Phone</Label>
+                  <Input
+                    value={form.phone}
+                    onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Email</Label>
+                  <Input
+                    value={form.email}
+                    onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label>Address</Label>
+                  <Input
+                    value={form.address}
+                    onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Academy Logo URL</Label>
+                  <div className="flex items-center gap-2">
+                    <img
+                      src={form.logoUrl || ASSETS.emblem}
+                      alt="Logo Preview"
+                      referrerPolicy="no-referrer"
+                      className="h-9 w-9 rounded-lg border border-[#E2E8F0] object-cover shrink-0"
+                    />
+                    <Input
+                      value={form.logoUrl ?? ASSETS.emblem}
+                      onChange={(e) => setForm((f) => ({ ...f, logoUrl: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="flex items-center gap-1.5">
+                    <Palette className="h-3.5 w-3.5" />
+                    Theme Accent
+                  </Label>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        { id: 'royal', label: 'Royal Blue', color: 'bg-[#2563EB]' },
+                        { id: 'cyan', label: 'Cyan', color: 'bg-[#06B6D4]' },
+                        { id: 'purple', label: 'Purple', color: 'bg-[#8B5CF6]' },
+                        { id: 'emerald', label: 'Emerald', color: 'bg-[#16A34A]' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={async () => {
+                          setForm((f) => ({ ...f, themeAccent: opt.id }));
+                          try {
+                            await updateSettings({ themeAccent: opt.id });
+                            toast.success(`Theme accent set to ${opt.label}`);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : 'Update failed');
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                          form.themeAccent === opt.id
+                            ? 'border-[#25205B] bg-[#25205B] text-white'
+                            : 'border-[#E2E8F0] bg-white text-[#17233B]'
+                        }`}
+                      >
+                        <span className={`h-2.5 w-2.5 rounded-full ${opt.color}`} />
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="sm:col-span-2 pt-2">
+                  <Button type="submit" variant="primary" disabled={saving}>
+                    <Save className="h-4 w-4" />
+                    {saving ? 'Saving...' : 'Save Academy Profile'}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-[#5B55F4]" />
+                Campuses &amp; Branches ({campuses.length})
+              </CardTitle>
+              <CardDescription>
+                Update campus contact details shown on fee receipts or add a new branch campus
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3">
+                {campuses.map((cp) => {
+                  const draft = campusDrafts[cp.id] ?? {
+                    name: cp.name,
+                    phone: cp.phone,
+                    address: cp.address,
+                  };
+                  const dirty =
+                    draft.name !== cp.name ||
+                    draft.phone !== cp.phone ||
+                    draft.address !== cp.address;
+                  return (
+                    <div
+                      key={cp.id}
+                      className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 sm:grid-cols-4 items-end"
+                    >
+                      <div className="space-y-1">
+                        <Label className="text-xs">Campus Name ({cp.code})</Label>
+                        <Input
+                          value={draft.name}
+                          onChange={(e) =>
+                            setCampusDrafts((prev) => ({
+                              ...prev,
+                              [cp.id]: { ...draft, name: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Phone</Label>
+                        <Input
+                          value={draft.phone}
+                          onChange={(e) =>
+                            setCampusDrafts((prev) => ({
+                              ...prev,
+                              [cp.id]: { ...draft, phone: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Address</Label>
+                        <Input
+                          value={draft.address}
+                          onChange={(e) =>
+                            setCampusDrafts((prev) => ({
+                              ...prev,
+                              [cp.id]: { ...draft, address: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={dirty ? 'primary' : 'outline'}
+                        disabled={!dirty || savingCampusId === cp.id}
+                        onClick={async () => {
+                          if (!draft.name.trim()) {
+                            toast.error('Campus name cannot be empty.');
+                            return;
+                          }
+                          setSavingCampusId(cp.id);
+                          try {
+                            await updateCampus(cp.id, {
+                              name: draft.name.trim(),
+                              phone: draft.phone.trim(),
+                              address: draft.address.trim(),
+                            });
+                            toast.success(`Updated ${draft.name.trim()}`);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : 'Unable to update campus');
+                          } finally {
+                            setSavingCampusId(null);
+                          }
+                        }}
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        {savingCampusId === cp.id ? 'Saving...' : dirty ? 'Save Campus' : 'Saved'}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!newCampusName.trim()) {
+                    toast.error('Enter a campus name.');
+                    return;
+                  }
+                  try {
+                    await addCampus({
+                      academyId: 'acad_almiftah',
+                      name: newCampusName.trim(),
+                      code: (newCampusCode.trim() || newCampusName.trim().slice(0, 4)).toUpperCase(),
+                      address: newCampusAddress.trim() || settings.address,
+                      phone: newCampusPhone.trim() || settings.phone,
+                      principalName: session.name,
+                      capacity: 150,
+                      status: 'active',
+                    });
+                    toast.success(`Added campus ${newCampusName.trim()}`);
+                    setNewCampusName('');
+                    setNewCampusCode('');
+                    setNewCampusPhone('');
+                    setNewCampusAddress('');
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'Unable to add campus');
+                  }
+                }}
+                className="grid grid-cols-1 gap-2.5 border-t border-[#E2E8F0] pt-4 sm:grid-cols-5 items-end"
+              >
+                <div className="space-y-1">
+                  <Label className="text-xs">New Campus Name *</Label>
+                  <Input
+                    placeholder="e.g., North Campus"
+                    value={newCampusName}
+                    onChange={(e) => setNewCampusName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Short Code</Label>
+                  <Input
+                    placeholder="NORTH"
+                    value={newCampusCode}
+                    onChange={(e) => setNewCampusCode(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Phone</Label>
+                  <Input
+                    placeholder="+92 300 ..."
+                    value={newCampusPhone}
+                    onChange={(e) => setNewCampusPhone(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Address</Label>
+                  <Input
+                    placeholder="Branch address"
+                    value={newCampusAddress}
+                    onChange={(e) => setNewCampusAddress(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" variant="outline">
+                  <Plus className="h-4 w-4" />
+                  Add Campus
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Classes & Sections Manager */}
+        <TabsContent value="classes" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Add New Class</CardTitle>
+                <CardDescription>Create a class and configure its standard monthly tuition fee</CardDescription>
+              </div>
+              {classes.length === 0 && (
+                <Button type="button" variant="outline" onClick={() => void handleCreateStarterClasses()}>
+                  <Sparkles className="h-4 w-4 text-[#5B55F4]" />
+                  Create Starter Classes (Class 9 &amp; 10)
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleAddClass} className="grid grid-cols-1 gap-3 sm:grid-cols-4 items-end">
+                <div className="space-y-1.5">
+                  <Label>Class Name *</Label>
+                  <Input
+                    placeholder="e.g., Class 9 (Morning)"
+                    value={newClassName}
+                    onChange={(e) => setNewClassName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Campus</Label>
+                  <Select
+                    value={newClassCampusId}
+                    onChange={(e) => setNewClassCampusId(e.target.value)}
+                    options={campuses.map((c) => ({ value: c.id, label: c.name }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Monthly Fee ({settings.currencySymbol})</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={newClassFee}
+                    onChange={(e) => setNewClassFee(Number(e.target.value))}
+                  />
+                </div>
+                <Button type="submit" variant="primary">
+                  <Plus className="h-4 w-4" />
+                  Add Class
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {classes.map((cls) => {
+              const clsSections = sections.filter((s) => s.classId === cls.id);
+              const draftSec = newSectionByClass[cls.id] ?? '';
+              return (
+                <Card key={cls.id}>
+                  <CardHeader className="flex-row items-start justify-between space-y-0 pb-3">
+                    <div>
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <BookOpen className="h-4 w-4 text-[#2563EB]" />
+                        {cls.name}
+                      </CardTitle>
+                      <CardDescription>
+                        {campuses.find((c) => c.id === cls.campusId)?.name} · Monthly Fee:{' '}
+                        {formatCurrency(cls.monthlyFee, settings.currencySymbol)}
+                      </CardDescription>
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      title="Delete Class"
+                      onClick={() => setDeleteClassTarget({ id: cls.id, name: cls.name })}
+                    >
+                      <Trash2 className="h-4 w-4 text-[#DC2626]" />
+                    </Button>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Label className="text-xs whitespace-nowrap">Monthly Fee:</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        className="h-8 w-28 font-mono tabular-nums"
+                        value={classFeeDrafts[cls.id] ?? String(cls.monthlyFee)}
+                        onChange={(e) =>
+                          setClassFeeDrafts((prev) => ({
+                            ...prev,
+                            [cls.id]: e.target.value,
+                          }))
+                        }
+                      />
+                      {(() => {
+                        const draftNum = Math.max(
+                          0,
+                          Number(classFeeDrafts[cls.id] ?? cls.monthlyFee) || 0
+                        );
+                        const dirty = draftNum !== cls.monthlyFee;
+                        return (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={dirty ? 'primary' : 'outline'}
+                            disabled={!dirty || savingFeeClassId === cls.id}
+                            onClick={async () => {
+                              setSavingFeeClassId(cls.id);
+                              try {
+                                await updateClass(cls.id, { monthlyFee: draftNum });
+                                toast.success(`Updated ${cls.name} monthly fee`);
+                              } catch (err) {
+                                toast.error(
+                                  err instanceof Error ? err.message : 'Unable to update fee'
+                                );
+                              } finally {
+                                setSavingFeeClassId(null);
+                              }
+                            }}
+                          >
+                            {savingFeeClassId === cls.id ? 'Saving...' : dirty ? 'Save Fee' : 'Saved'}
+                          </Button>
+                        );
+                      })()}
+                    </div>
+                    <div>
+                      <div className="text-xs font-semibold text-[#64748B] mb-1.5">
+                        Sections ({clsSections.length})
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {clsSections.map((sec) => (
+                          <span
+                            key={sec.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#17233B]"
+                          >
+                            Section {sec.name}
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await deleteSection(sec.id);
+                                  toast.success(`Removed Section ${sec.name}`);
+                                } catch (err) {
+                                  toast.error(err instanceof Error ? err.message : 'Delete failed');
+                                }
+                              }}
+                              className="text-[#94A3B8] hover:text-[#DC2626] cursor-pointer"
+                              aria-label={`Delete Section ${sec.name}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="New section name (e.g., C)"
+                        className="h-8 text-xs"
+                        value={draftSec}
+                        onChange={(e) =>
+                          setNewSectionByClass((prev) => ({
+                            ...prev,
+                            [cls.id]: e.target.value,
+                          }))
+                        }
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          if (!draftSec.trim()) return;
+                          try {
+                            await addSection({
+                              classId: cls.id,
+                              campusId: cls.campusId,
+                              name: draftSec.trim(),
+                              room: `Room ${101 + sections.length}`,
+                              capacity: 30,
+                            });
+                            setNewSectionByClass((prev) => ({ ...prev, [cls.id]: '' }));
+                            toast.success(`Added Section ${draftSec.trim()} to ${cls.name}`);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : 'Unable to add section');
+                          }
+                        }}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Section
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </TabsContent>
+
+        {/* Fee & Attendance Rules */}
+        <TabsContent value="fees">
+          <Card>
+            <CardHeader>
+              <CardTitle>Academic Session, Fee Defaults &amp; Attendance Rules</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSave} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Current Academic Session</Label>
+                  <Select
+                    value={form.currentSessionId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm((f) => ({ ...f, currentSessionId: val }));
+                      void setCurrentAcademicYear(val).catch((err) =>
+                        toast.error(err instanceof Error ? err.message : 'Session update failed')
+                      );
+                    }}
+                    options={academicYears.map((y) => ({ value: y.id, label: y.name }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Default Monthly Fee ({settings.currencySymbol})</Label>
+                  <Input
+                    type="number"
+                    value={form.defaultMonthlyFee}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, defaultMonthlyFee: Number(e.target.value) }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Currency Symbol / Prefix</Label>
+                  <Input
+                    value={form.currencySymbol}
+                    onChange={(e) => setForm((f) => ({ ...f, currencySymbol: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Receipt Number Prefix</Label>
+                  <Input
+                    value={form.receiptPrefix}
+                    onChange={(e) => setForm((f) => ({ ...f, receiptPrefix: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Late Attendance Threshold (Minutes)</Label>
+                  <Input
+                    type="number"
+                    value={form.lateThresholdMinutes}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, lateThresholdMinutes: Number(e.target.value) }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Max Allowed Discount (%)</Label>
+                  <Input
+                    type="number"
+                    value={form.maxDiscountPercent}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, maxDiscountPercent: Number(e.target.value) }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label>Fee Receipt Footer Note</Label>
+                  <Input
+                    value={form.receiptFooterNote}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, receiptFooterNote: e.target.value }))
+                    }
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Button type="submit" variant="primary" disabled={saving}>
+                    <Save className="h-4 w-4" />
+                    {saving ? 'Saving...' : 'Save Fee & Attendance Rules'}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Teacher Permissions */}
+        <TabsContent value="permissions">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-[#2563EB]" />
+                Teacher Portal Permissions
+              </CardTitle>
+              <CardDescription>
+                Control what teachers can access and perform inside the Teacher Portal. Changes apply immediately via Firestore sync.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y divide-[#E2E8F0]">
+              {TEACHER_PERMISSION_ITEMS.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-[#0B1736]">{item.label}</div>
+                    <div className="text-xs text-[#64748B]">{item.description}</div>
+                  </div>
+                  <Switch
+                    checked={settings.teacherPermissions[item.key]}
+                    onCheckedChange={async (checked) => {
+                      try {
+                        await updateTeacherPermissions({ [item.key]: checked });
+                        toast.success(`${item.label}: ${checked ? 'Enabled' : 'Disabled'}`);
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Permission update failed');
+                      }
+                    }}
+                  />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Academy Notices */}
+        <TabsContent value="notices" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Megaphone className="h-5 w-5 text-[#5B55F4]" />
+                Publish Academy Notice
+              </CardTitle>
+              <CardDescription>
+                Announcements appear on the Admin Dashboard and Teacher Portal
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handlePublishNotice} className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label>Notice Title *</Label>
+                    <Input
+                      value={noticeTitle}
+                      onChange={(e) => setNoticeTitle(e.target.value)}
+                      placeholder="e.g., Monthly Test Schedule or Fee Due Reminder"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Audience</Label>
+                    <Select
+                      value={noticeAudience}
+                      onChange={(e) => setNoticeAudience(e.target.value as typeof noticeAudience)}
+                      options={[
+                        { value: 'all', label: 'All Staff & Parents' },
+                        { value: 'teachers', label: 'Teachers Only' },
+                        { value: 'parents', label: 'Parents / Guardians' },
+                      ]}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Message *</Label>
+                  <Textarea
+                    rows={3}
+                    value={noticeBody}
+                    onChange={(e) => setNoticeBody(e.target.value)}
+                    placeholder="Write announcement details..."
+                    required
+                  />
+                </div>
+                <Button type="submit" variant="primary" disabled={postingNotice}>
+                  <Megaphone className="h-4 w-4" />
+                  {postingNotice ? 'Publishing...' : 'Publish Notice'}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Published Notices ({notices.length})</CardTitle>
+              <CardDescription>Visible in the header Alerts menu and Dashboard</CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              {notices.length === 0 ? (
+                <div className="px-6 py-8 text-center text-xs text-[#64748B]">
+                  No notices published yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E2E8F0]">
+                  {notices.map((n) => (
+                    <div key={n.id} className="flex items-start justify-between gap-4 px-6 py-3.5 text-xs">
+                      <div className="min-w-0 space-y-1">
+                        <div className="font-semibold text-sm text-[#25205B]">{n.title}</div>
+                        <p className="text-[#64748B]">{n.body}</p>
+                        <div className="text-[11px] text-[#94A3B8]">
+                          {formatDate(n.createdAt)} · Audience: {n.audience} · By {n.author}
+                        </div>
+                      </div>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        title="Delete Notice"
+                        onClick={async () => {
+                          try {
+                            await deleteNotice(n.id);
+                            toast.success('Deleted notice');
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : 'Delete failed');
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4 text-[#DC2626]" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Backup & Activity Logs */}
+        <TabsContent value="data" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Firebase Export &amp; Local Pre-Cleanup Safety Backup</CardTitle>
+              <CardDescription>
+                Export your live Firestore academy records as JSON, or recover any pre-cleanup custom browser records.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="primary" onClick={handleExportJson}>
+                  <Download className="h-4 w-4" />
+                  Export Live Firebase JSON
+                </Button>
+                {localInspection.hasBackup && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      const ok = downloadLocalBackupJson();
+                      if (ok) toast.success('Downloaded pre-cleanup local backup JSON');
+                      else toast.info('No local backup snapshot found');
+                    }}
+                  >
+                    <Download className="h-4 w-4" />
+                    Download Pre-Cleanup Backup
+                  </Button>
+                )}
+                {customTotal > 0 && (
+                  <Button
+                    variant="outline"
+                    disabled={migrating}
+                    onClick={() => void handleMigrateCustomLocalRecords()}
+                  >
+                    <CloudUpload className="h-4 w-4 text-[#5B55F4]" />
+                    {migrating
+                      ? 'Migrating...'
+                      : `Migrate ${customTotal} Custom Local Record(s) to Firebase`}
+                  </Button>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#64748B]">
+                Local storage inspection:{' '}
+                <strong className="text-[#17233B]">
+                  {localInspection.hasBackup
+                    ? `Pre-cleanup backup saved (${localInspection.backupCreatedAt?.slice(0, 10) ?? 'available'}).`
+                    : 'No legacy local demo data found.'}
+                </strong>{' '}
+                {customTotal > 0
+                  ? `${customTotal} user-created local record(s) detected and preserved.`
+                  : 'Zero unmigrated custom records.'}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Activity Logs</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Actor</TableHead>
+                    <TableHead>Module</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {auditLogs.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="py-8 text-center text-xs text-[#64748B]">
+                        No activity logs recorded yet. Actions you perform will appear here in real time.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    auditLogs.slice(0, 15).map((log) => (
+                      <TableRow key={log.id}>
+                        <TableCell className="font-mono text-xs">{log.timestamp}</TableCell>
+                        <TableCell className="text-xs font-medium">{log.actorName}</TableCell>
+                        <TableCell className="text-xs">{log.module}</TableCell>
+                        <TableCell className="text-xs">{log.action}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <ConfirmationDialog
+        open={Boolean(deleteClassTarget)}
+        onOpenChange={(o) => !o && setDeleteClassTarget(null)}
+        title={`Delete Class ${deleteClassTarget?.name ?? ''}?`}
+        description="This removes the class and its sections from configuration."
+        confirmLabel="Delete Class"
+        destructive
+        onConfirm={async () => {
+          if (deleteClassTarget) {
+            try {
+              await deleteClass(deleteClassTarget.id);
+              toast.success(`Deleted ${deleteClassTarget.name}`);
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Unable to delete class');
+            }
+          }
+        }}
+      />
+    </div>
+  );
+}

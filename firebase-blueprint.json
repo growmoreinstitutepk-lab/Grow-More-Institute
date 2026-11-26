@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Authenticated academy user role and class scope (no passwords stored)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["academy_owner", "teacher"] },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "campusId": { "type": "string" },
+        "linkedTeacherId": { "type": "string" },
+        "assignedClassIds": { "type": "array", "items": { "type": "string" } },
+        "assignedSectionIds": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "role", "status"]
+    },
+    "AdminMember": {
+      "title": "Admin Member",
+      "description": "Trusted administrator lookup table keyed by Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name"]
+    },
+    "AcademySettings": {
+      "title": "Academy Settings",
+      "description": "Global academy branding, academic classes/sections, fee rules, and teacher permissions",
+      "type": "object",
+      "properties": {
+        "academyName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "currencySymbol": { "type": "string" },
+        "currentSessionId": { "type": "string" },
+        "receiptPrefix": { "type": "string" },
+        "receiptFooterNote": { "type": "string" },
+        "idCardValidity": { "type": "string" },
+        "lateThresholdMinutes": { "type": "number" },
+        "defaultMonthlyFee": { "type": "number" },
+        "maxDiscountPercent": { "type": "number" },
+        "themeAccent": { "type": "string" },
+        "teacherPermissions": { "type": "object" },
+        "campuses": { "type": "array" },
+        "classes": { "type": "array" },
+        "sections": { "type": "array" },
+        "subjects": { "type": "array" },
+        "groups": { "type": "array" },
+        "academicYears": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["academyName", "currencySymbol", "defaultMonthlyFee", "teacherPermissions"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Enrolled student profile, class placement, guardian details, and advance balance",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "academyId": { "type": "string" },
+        "campusId": { "type": "string" },
+        "admissionNo": { "type": "string" },
+        "rollNo": { "type": "number" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "gender": { "type": "string" },
+        "dateOfBirth": { "type": "string" },
+        "bloodGroup": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "classId": { "type": "string" },
+        "sectionId": { "type": "string" },
+        "groupId": { "type": "string" },
+        "admissionDate": { "type": "string" },
+        "status": { "type": "string" },
+        "academicStatus": { "type": "string" },
+        "monthlyFeeOverride": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "advanceBalance": { "type": "number" },
+        "guardian": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "campusId", "admissionNo", "rollNo", "firstName", "classId", "sectionId", "status", "guardian"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Faculty profile with assigned classes, sections, subjects, and status (never stores passwords)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "employeeNo": { "type": "string" },
+        "campusId": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "roleType": { "type": "string" },
+        "designation": { "type": "string" },
+        "department": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "joiningDate": { "type": "string" },
+        "qualification": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "on_leave", "inactive"] },
+        "assignedSubjectIds": { "type": "array", "items": { "type": "string" } },
+        "assignedClassIds": { "type": "array", "items": { "type": "string" } },
+        "assignedSectionIds": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "employeeNo", "campusId", "firstName", "email", "status", "assignedClassIds"]
+    },
+    "AttendanceRecord": {
+      "title": "Attendance Record",
+      "description": "Daily student attendance keyed deterministically by date_studentId",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string" },
+        "campusId": { "type": "string" },
+        "classId": { "type": "string" },
+        "sectionId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "status": { "type": "string", "enum": ["present", "absent", "late", "leave", "holiday"] },
+        "remarks": { "type": "string" },
+        "markedBy": { "type": "string" },
+        "markedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "date", "campusId", "classId", "sectionId", "studentId", "status", "markedBy"]
+    },
+    "FeeLedgerEntry": {
+      "title": "Fee Ledger Entry",
+      "description": "Charges, discounts, waivers, payments, advance credits, and reversals",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "classId": { "type": "string" },
+        "campusId": { "type": "string" },
+        "date": { "type": "string" },
+        "billingMonth": { "type": "string" },
+        "type": { "type": "string" },
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "transactionRef": { "type": "string" },
+        "receiptNo": { "type": "string" },
+        "collectedBy": { "type": "string" },
+        "collectedByUid": { "type": "string" },
+        "reversedEntryId": { "type": "string" },
+        "isReversed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "campusId", "date", "billingMonth", "type", "amount"]
+    },
+    "ComplaintRecord": {
+      "title": "Student Complaint",
+      "description": "Student discipline, attendance, academic, and parent communication complaints",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "classId": { "type": "string" },
+        "campusId": { "type": "string" },
+        "date": { "type": "string" },
+        "type": { "type": "string" },
+        "complaintCategory": { "type": "string" },
+        "priority": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string" },
+        "followUpDate": { "type": "string" },
+        "confidential": { "type": "boolean" },
+        "recordedBy": { "type": "string" },
+        "recordedByUid": { "type": "string" },
+        "staffNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "campusId", "date", "title", "status", "recordedBy"]
+    },
+    "NoticeMessage": {
+      "title": "Academy Notice",
+      "description": "Academy-wide announcements and alerts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "audience": { "type": "string" },
+        "channel": { "type": "string" },
+        "campusId": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "author": { "type": "string" },
+        "category": { "type": "string" }
+      },
+      "required": ["id", "title", "body", "createdAt", "author"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Immutable operational audit log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "module": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "academyId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "timestamp", "actorUid", "actorName", "module", "action"]
+    },
+    "TeacherInvite": {
+      "title": "Teacher Invite",
+      "description": "Admin-issued teacher portal access binding verified email to teacher profile and assigned classes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "campusId": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "assignedClassIds": { "type": "array", "items": { "type": "string" } },
+        "assignedSectionIds": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "email", "teacherId", "status", "assignedClassIds"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User role, status, and teacher class assignments"
+    },
+    "/teacherInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/TeacherInvite" },
+      "description": "Admin-managed email invitations for teacher accounts"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Trusted administrator UIDs"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AcademySettings" },
+      "description": "Academy settings document (primary doc: academy)"
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Student directory records"
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Teacher profiles and class/subject assignments"
+    },
+    "/attendance/{attId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily attendance records keyed by YYYY-MM-DD_studentId"
+    },
+    "/feeLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/FeeLedgerEntry" },
+      "description": "Student fee charges, payments, discounts, waivers, and reversals"
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/ComplaintRecord" },
+      "description": "Student complaints and follow-up tracking"
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/NoticeMessage" },
+      "description": "Academy notices and announcements"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only academy audit trail"
+    }
+  }
+}
