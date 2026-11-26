@@ -15,6 +15,7 @@ import {
   deleteNoticeFromFirestore,
   deleteStudentInFirestore,
   deleteTeacherAndInviteFromFirestore,
+  normalizeBrandingFields,
   recordFeePaymentTransaction,
   reverseLedgerEntryTransaction,
   saveAttendanceBatchToFirestore,
@@ -28,6 +29,7 @@ import {
   updateStudentInFirestore,
   writeAuditLogToFirestore,
   type FirestoreUserRecord,
+  type PublicBrandingDocument,
   type SettingsDocument,
 } from '@/services/firestoreErp';
 import { getCurrentMonthIso, getMonthLabel, getTodayIso } from '@/lib/dateUtils';
@@ -67,6 +69,7 @@ interface ErpActions {
   setAuthLoading: () => void;
   setAuthUser: (session: AuthSession, userRecord: FirestoreUserRecord) => void;
   clearAuthUser: (errorMsg?: string | null) => void;
+  hydratePublicBranding: (docData: PublicBrandingDocument | null) => void;
   hydrateSettingsFromFirestore: (docData: SettingsDocument | null) => void;
   setCollectionData: (
     patch: Partial<
@@ -222,8 +225,17 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
     }),
 
   clearAuthUser: (errorMsg = null) =>
-    set({
+    set((state) => ({
       ...createCleanAcademyState(),
+      settings: {
+        ...DEFAULT_SETTINGS,
+        academyName: state.settings.academyName || DEFAULT_SETTINGS.academyName,
+        tagline: state.settings.tagline || DEFAULT_SETTINGS.tagline,
+        logoUrl:
+          state.settings.logoUrl !== undefined ? state.settings.logoUrl : DEFAULT_SETTINGS.logoUrl,
+        themeAccent: state.settings.themeAccent || DEFAULT_SETTINGS.themeAccent,
+        brandingCustomized: state.settings.brandingCustomized,
+      },
       authReady: true,
       isAuthenticated: false,
       authError: errorMsg,
@@ -231,7 +243,23 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       dataLoaded: false,
       studentModalOpen: false,
       editingStudent: null,
-    }),
+    })),
+
+  hydratePublicBranding: (docData) => {
+    if (!docData) return;
+    const normalized = normalizeBrandingFields(docData);
+    set((state) => ({
+      settings: {
+        ...state.settings,
+        academyName: normalized.academyName || state.settings.academyName,
+        tagline: normalized.tagline !== undefined ? normalized.tagline : state.settings.tagline,
+        logoUrl: normalized.logoUrl !== undefined ? normalized.logoUrl : state.settings.logoUrl,
+        themeAccent: normalized.themeAccent ?? state.settings.themeAccent,
+        brandingCustomized:
+          normalized.brandingCustomized ?? state.settings.brandingCustomized,
+      },
+    }));
+  },
 
   hydrateSettingsFromFirestore: (docData) => {
     if (!docData) return;
@@ -242,8 +270,9 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       subjects,
       groups,
       academicYears,
-      ...academySettings
+      ...rawAcademySettings
     } = docData;
+    const academySettings = normalizeBrandingFields(rawAcademySettings);
 
     set((state) => ({
       settings: {

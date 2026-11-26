@@ -36,7 +36,7 @@ import type {
 } from '@/types/erp';
 
 export const ASSETS = {
-  emblem: '/src/assets/images/academy_emblem_1795597888689.jpg',
+  emblem: '/src/assets/images/growmore_emblem_1795688181267.jpg',
   principalAvatar: '/src/assets/images/avatar_principal_1795597888846.jpg',
   studentBoyAvatar: '/src/assets/images/avatar_student_boy_1795597890539.jpg',
   teacherFemaleAvatar: '/src/assets/images/avatar_teacher_female_1795597889724.jpg',
@@ -124,16 +124,17 @@ export const DEFAULT_SUBJECTS: Subject[] = [
 ];
 
 export const DEFAULT_SETTINGS: AcademySettings = {
-  academyName: 'Al Miftah Academy',
+  academyName: 'Growmore Academy',
   tagline: 'Excellence in Learning & Character',
   logoUrl: ASSETS.emblem,
+  brandingCustomized: false,
   phone: '',
   email: '',
   website: '',
   address: '',
   currencySymbol: 'Rs. ',
   currentSessionId: 'yr_current',
-  receiptPrefix: 'AMA-RCT',
+  receiptPrefix: 'GMA-RCT',
   receiptFooterNote: 'Thank you for your timely fee submission.',
   idCardValidity: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
   lateThresholdMinutes: 15,

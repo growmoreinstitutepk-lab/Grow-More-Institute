@@ -5,6 +5,7 @@ import { backupAndStripDemoRecordsFromLocalStorage } from '@/lib/demoCleanup';
 import {
   resolveOrBootstrapUser,
   subscribeErpCollections,
+  subscribePublicBranding,
 } from '@/services/firestoreErp';
 import { useErpStore } from '@/store/useErpStore';
 import { toast } from 'sonner';
@@ -12,20 +13,27 @@ import { toast } from 'sonner';
 export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const setAuthUser = useErpStore((s) => s.setAuthUser);
   const clearAuthUser = useErpStore((s) => s.clearAuthUser);
+  const hydratePublicBranding = useErpStore((s) => s.hydratePublicBranding);
   const hydrateSettingsFromFirestore = useErpStore((s) => s.hydrateSettingsFromFirestore);
   const setCollectionData = useErpStore((s) => s.setCollectionData);
   const setDataLoaded = useErpStore((s) => s.setDataLoaded);
 
-  // Run Firestore boot connection check + one-time safe backup & demo-record cleanup on legacy localStorage on mount
+  // Run Firestore boot connection check + public branding sync + safe legacy demo cleanup
   React.useEffect(() => {
     void testConnection();
+    const unsubPublicBranding = subscribePublicBranding((docData) => {
+      hydratePublicBranding(docData);
+    });
     const result = backupAndStripDemoRecordsFromLocalStorage();
     if (result.backedUp && result.removedDemoCount > 0) {
       toast.info(
         `Cleaned ${result.removedDemoCount} demo records safely (local backup preserved).`
       );
     }
-  }, []);
+    return () => {
+      unsubPublicBranding();
+    };
+  }, [hydratePublicBranding]);
 
   React.useEffect(() => {
     let unsubscribeCollections: (() => void) | null = null;
@@ -47,7 +55,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         if (!resolved) {
           await signOut(auth).catch(() => undefined);
           clearAuthUser(
-            'Your email is not authorized for an active Al Miftah Academy account yet. Ask the Super Admin to add your teacher email first.'
+            'Your email is not authorized for an active Growmore Academy account yet. Ask the Super Admin to add your teacher email first.'
           );
           return;
         }

@@ -7,16 +7,16 @@
   --font-arabic: "Amiri", "Traditional Arabic", serif;
   --font-urdu: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", serif;
 
-  --color-navy-950: #25205B;
-  --color-navy-900: #37308B;
-  --color-royal-600: #5B55F4;
+  --color-navy-950: #1E1B4B;
+  --color-navy-900: #312E81;
+  --color-royal-600: #4F46E5;
   --color-blue-500: #3B82F6;
   --color-cyan-500: #06B6D4;
   --color-purple-500: #8B5CF6;
   --color-pink-500: #EC4899;
-  --color-canvas: #F3F6FC;
+  --color-canvas: #F4F7FB;
   --color-surface: #FFFFFF;
-  --color-ink: #17233B;
+  --color-ink: #0F172A;
   --color-muted: #64748B;
   --color-line: #E2E8F0;
   --color-success: #10B981;
@@ -27,8 +27,8 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #17233B;
-    background-color: #F3F6FC;
+    color: #0F172A;
+    background-color: #F4F7FB;
   }
 
   h1, h2, h3, h4, .font-display {

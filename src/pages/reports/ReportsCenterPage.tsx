@@ -308,13 +308,16 @@ export function ReportsCenterPage() {
       <PageHeader
         title="Reports Center"
         description="Generate Student, Attendance, Fee, and Complaint reports with date-range filtering, print view, PDF, and CSV export."
-        breadcrumbs={[{ label: 'Al Miftah Academy' }, { label: 'Reports' }]}
+        breadcrumbs={[
+          { label: settings.academyName?.trim() || 'Growmore Academy' },
+          { label: 'Reports' },
+        ]}
         actions={
           <>
             <Button
               variant="outline"
               onClick={() => {
-                exportToCsv(`almiftah_${group}_${subReport}`, reportData.headers, reportData.rows);
+                exportToCsv(`growmore_${group}_${subReport}`, reportData.headers, reportData.rows);
                 toast.success('Exported CSV report');
               }}
             >
@@ -330,7 +333,7 @@ export function ReportsCenterPage() {
                   academyName: settings.academyName,
                   headers: reportData.headers,
                   rows: reportData.rows,
-                  filename: `Al_Miftah_${group}_Report.pdf`,
+                  filename: `Growmore_${group}_Report.pdf`,
                 });
                 toast.success('Downloaded PDF report');
               }}

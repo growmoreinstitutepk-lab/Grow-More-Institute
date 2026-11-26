@@ -173,7 +173,7 @@ export function StudentsDirectoryPage() {
 
   const handleExportCsv = () => {
     exportToCsv(
-      'al_miftah_students_directory',
+      'growmore_students_directory',
       [
         'Admission No',
         'Roll No',
@@ -392,8 +392,8 @@ export function StudentsDirectoryPage() {
                 onClick={() => setViewMode('grid')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'grid'
-                    ? 'bg-[#25205B] text-white'
-                    : 'text-[#64748B] hover:text-[#17233B]'
+                    ? 'bg-[#1E1B4B] text-white'
+                    : 'text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -404,8 +404,8 @@ export function StudentsDirectoryPage() {
                 onClick={() => setViewMode('list')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'list'
-                    ? 'bg-[#25205B] text-white'
-                    : 'text-[#64748B] hover:text-[#17233B]'
+                    ? 'bg-[#1E1B4B] text-white'
+                    : 'text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
                 <List className="h-3.5 w-3.5" />

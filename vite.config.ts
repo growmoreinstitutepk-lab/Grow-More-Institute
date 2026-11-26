@@ -15,12 +15,12 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Al Miftah Academy',
-          short_name: 'Al Miftah',
+          name: 'Growmore Academy',
+          short_name: 'Growmore',
           description:
-            'Academy Management System for Al Miftah Academy — Students, Attendance, Fee Receipts, Complaints & Portals.',
-          theme_color: '#25205B',
-          background_color: '#F3F6FC',
+            'Academy Management System for Growmore Academy — Students, Attendance, Fee Receipts, Complaints & Portals.',
+          theme_color: '#1E1B4B',
+          background_color: '#F4F7FB',
           display: 'standalone',
           start_url: '/',
           scope: '/',

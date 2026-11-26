@@ -38,7 +38,8 @@
       "properties": {
         "academyName": { "type": "string" },
         "tagline": { "type": "string" },
-        "logoUrl": { "type": "string" },
+        "logoUrl": { "type": "string", "maxLength": 250000 },
+        "brandingCustomized": { "type": "boolean" },
         "phone": { "type": "string" },
         "email": { "type": "string" },
         "address": { "type": "string" },
@@ -244,8 +245,26 @@
       },
       "required": ["id", "email", "teacherId", "status", "assignedClassIds"]
     }
+    "PublicBranding": {
+      "title": "Public Branding",
+      "description": "Publicly readable non-PII academy name, tagline, theme accent, and logo for login and portal headers",
+      "type": "object",
+      "properties": {
+        "academyName": { "type": "string", "maxLength": 160 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "logoUrl": { "type": "string", "maxLength": 250000 },
+        "themeAccent": { "type": "string" },
+        "brandingCustomized": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["academyName"]
+    }
   },
   "firestore": {
+    "/branding/{brandId}": {
+      "schema": { "$ref": "#/entities/PublicBranding" },
+      "description": "Public non-PII branding document (primary doc: public)"
+    },
     "/users/{uid}": {
       "schema": { "$ref": "#/entities/UserAccount" },
       "description": "User role, status, and teacher class assignments"

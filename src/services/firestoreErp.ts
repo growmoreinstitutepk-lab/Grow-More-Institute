@@ -78,6 +78,29 @@ export interface SettingsDocument extends AcademySettings {
   academicYears?: AcademicYear[];
 }
 
+export interface PublicBrandingDocument {
+  academyName: string;
+  tagline?: string;
+  logoUrl?: string;
+  themeAccent?: 'royal' | 'cyan' | 'purple' | 'emerald';
+  brandingCustomized?: boolean;
+}
+
+export function normalizeBrandingFields<
+  T extends { academyName?: string; logoUrl?: string; brandingCustomized?: boolean }
+>(docData: T): T {
+  if (docData.brandingCustomized) return docData;
+  const isLegacyName =
+    !docData.academyName || docData.academyName.trim() === 'Al Miftah Academy';
+  const isLegacyLogo =
+    docData.logoUrl === '/src/assets/images/academy_emblem_1795597888689.jpg';
+  return {
+    ...docData,
+    ...(isLegacyName ? { academyName: 'Growmore Academy' } : {}),
+    ...(isLegacyLogo ? { logoUrl: ASSETS.emblem } : {}),
+  };
+}
+
 export function sanitizeForFirestore<T>(input: T): T {
   if (input === null || input === undefined) return input;
   if (Array.isArray(input)) {
@@ -224,11 +247,15 @@ export async function resolveOrBootstrapUser(
     throw new Error('ACCOUNT_INACTIVE');
   }
 
-  // Ensure initial settings document exists when an admin logs in for the first time
+  // Ensure initial settings & public branding documents exist when an admin logs in
   if (data.role === 'academy_owner') {
     const settingsRef = doc(db, 'settings', 'academy');
+    const brandingRef = doc(db, 'branding', 'public');
     try {
-      const settingsSnap = await getDoc(settingsRef);
+      const [settingsSnap, brandingSnap] = await Promise.all([
+        getDoc(settingsRef),
+        getDoc(brandingRef),
+      ]);
       if (!settingsSnap.exists()) {
         await setDoc(settingsRef, {
           ...sanitizeForFirestore(DEFAULT_SETTINGS),
@@ -238,6 +265,19 @@ export async function resolveOrBootstrapUser(
           subjects: DEFAULT_SUBJECTS,
           groups: DEFAULT_GROUPS,
           academicYears: DEFAULT_ACADEMIC_YEARS,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      if (!brandingSnap.exists()) {
+        const source = settingsSnap.exists()
+          ? normalizeBrandingFields(settingsSnap.data() as SettingsDocument)
+          : DEFAULT_SETTINGS;
+        await setDoc(brandingRef, {
+          academyName: source.academyName || 'Growmore Academy',
+          tagline: source.tagline ?? DEFAULT_SETTINGS.tagline,
+          logoUrl: source.logoUrl ?? ASSETS.emblem,
+          themeAccent: source.themeAccent ?? 'royal',
+          brandingCustomized: Boolean(source.brandingCustomized),
           updatedAt: serverTimestamp(),
         });
       }
@@ -258,6 +298,25 @@ export async function resolveOrBootstrapUser(
   };
 
   return { session, userRecord: data };
+}
+
+export function subscribePublicBranding(
+  onBranding: (docData: PublicBrandingDocument | null) => void
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'branding', 'public'),
+    (snap) => {
+      if (!snap.exists()) {
+        onBranding(null);
+        return;
+      }
+      onBranding(normalizeBrandingFields(snap.data() as PublicBrandingDocument));
+    },
+    () => {
+      // Unauthenticated fallback if branding doc hasn't been seeded yet
+      onBranding(null);
+    }
+  );
 }
 
 export interface SubscriptionHandlers {
@@ -415,14 +474,48 @@ export function subscribeErpCollections(
 export async function saveSettingsToFirestore(patch: Partial<SettingsDocument>): Promise<void> {
   const path = 'settings/academy';
   try {
-    await setDoc(
-      doc(db, 'settings', 'academy'),
-      {
-        ...sanitizeForFirestore(patch),
+    const cleanPatch = sanitizeForFirestore(patch);
+    const hasBrandingFields =
+      cleanPatch.academyName !== undefined ||
+      cleanPatch.tagline !== undefined ||
+      cleanPatch.logoUrl !== undefined ||
+      cleanPatch.themeAccent !== undefined ||
+      cleanPatch.brandingCustomized !== undefined;
+
+    if (hasBrandingFields) {
+      const batch = writeBatch(db);
+      batch.set(
+        doc(db, 'settings', 'academy'),
+        {
+          ...cleanPatch,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      const publicPayload: Record<string, unknown> = {
         updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
+      };
+      if (cleanPatch.academyName !== undefined) {
+        publicPayload.academyName = cleanPatch.academyName || 'Growmore Academy';
+      }
+      if (cleanPatch.tagline !== undefined) publicPayload.tagline = cleanPatch.tagline;
+      if (cleanPatch.logoUrl !== undefined) publicPayload.logoUrl = cleanPatch.logoUrl;
+      if (cleanPatch.themeAccent !== undefined) publicPayload.themeAccent = cleanPatch.themeAccent;
+      if (cleanPatch.brandingCustomized !== undefined) {
+        publicPayload.brandingCustomized = cleanPatch.brandingCustomized;
+      }
+      batch.set(doc(db, 'branding', 'public'), publicPayload, { merge: true });
+      await batch.commit();
+    } else {
+      await setDoc(
+        doc(db, 'settings', 'academy'),
+        {
+          ...cleanPatch,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

@@ -27,17 +27,17 @@ export function PageHeader({
               <React.Fragment key={crumb.label}>
                 {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-[#94A3B8]" aria-hidden="true" />}
                 {crumb.to ? (
-                  <Link to={crumb.to} className="hover:text-[#5B55F4] transition-colors whitespace-nowrap">
+                  <Link to={crumb.to} className="hover:text-[#4F46E5] transition-colors whitespace-nowrap">
                     {crumb.label}
                   </Link>
                 ) : (
-                  <span className="font-semibold text-[#25205B] whitespace-nowrap">{crumb.label}</span>
+                  <span className="font-semibold text-[#1E1B4B] whitespace-nowrap">{crumb.label}</span>
                 )}
               </React.Fragment>
             ))}
           </nav>
         )}
-        <h1 className="font-display text-xl font-bold tracking-tight text-[#25205B] sm:text-2xl">
+        <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1B4B] sm:text-2xl">
           {title}
         </h1>
         {description && <p className="mt-0.5 text-sm text-[#64748B]">{description}</p>}

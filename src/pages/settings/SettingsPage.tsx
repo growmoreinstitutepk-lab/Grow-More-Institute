@@ -2,11 +2,16 @@ import * as React from 'react';
 import {
   BookOpen,
   Building2,
+  CheckCircle2,
   CloudUpload,
   Download,
+  ImagePlus,
+  Loader2,
   Megaphone,
   Palette,
   Plus,
+  RefreshCw,
+  RotateCcw,
   Save,
   ShieldCheck,
   Sparkles,
@@ -15,11 +20,17 @@ import {
 import { useErpStore } from '@/store/useErpStore';
 import { ASSETS } from '@/data/defaults';
 import {
+  processAcademyLogoFile,
+  uploadAcademyLogoToCloud,
+  type ProcessedLogoAsset,
+} from '@/lib/brandingStorage';
+import {
   downloadLocalBackupJson,
   inspectLocalStorageForDemoData,
 } from '@/lib/demoCleanup';
 import { migrateCustomRecordsToFirestore } from '@/services/firestoreErp';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { AcademyLogoMark } from '@/components/shared/AcademyLogoMark';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import { PWAInstallButton } from '@/components/shared/PWAInstallButton';
@@ -98,6 +109,19 @@ export function SettingsPage() {
   const [saving, setSaving] = React.useState(false);
   const [migrating, setMigrating] = React.useState(false);
 
+  // Dedicated Academy Branding draft state (previewed live locally before committing to Firebase)
+  const logoInputRef = React.useRef<HTMLInputElement>(null);
+  const [brandingName, setBrandingName] = React.useState(
+    settings.academyName?.trim() || 'Growmore Academy'
+  );
+  const [brandingTagline, setBrandingTagline] = React.useState(
+    settings.tagline || 'Inspiring Excellence, Shaping Futures'
+  );
+  const [pendingLogoUrl, setPendingLogoUrl] = React.useState(settings.logoUrl ?? '');
+  const [stagedLogoAsset, setStagedLogoAsset] = React.useState<ProcessedLogoAsset | null>(null);
+  const [processingLogo, setProcessingLogo] = React.useState(false);
+  const [savingBranding, setSavingBranding] = React.useState(false);
+
   // Add class & section state
   const [newClassName, setNewClassName] = React.useState('');
   const [newClassCampusId, setNewClassCampusId] = React.useState(campuses[0]?.id ?? 'camp_main');
@@ -134,7 +158,12 @@ export function SettingsPage() {
 
   React.useEffect(() => {
     setForm(settings);
-  }, [settings]);
+    setBrandingName(settings.academyName?.trim() || 'Growmore Academy');
+    setBrandingTagline(settings.tagline || 'Inspiring Excellence, Shaping Futures');
+    if (!stagedLogoAsset) {
+      setPendingLogoUrl(settings.logoUrl ?? '');
+    }
+  }, [settings, stagedLogoAsset]);
 
   React.useEffect(() => {
     const next: Record<string, string> = {};
@@ -149,6 +178,73 @@ export function SettingsPage() {
     }
     setCampusDrafts(next);
   }, [campuses]);
+
+  const brandingDirty =
+    brandingName.trim() !== (settings.academyName?.trim() || 'Growmore Academy') ||
+    brandingTagline.trim() !== (settings.tagline?.trim() || '') ||
+    pendingLogoUrl !== (settings.logoUrl ?? '') ||
+    Boolean(stagedLogoAsset);
+
+  const handleLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setProcessingLogo(true);
+    try {
+      const processed = await processAcademyLogoFile(file);
+      setStagedLogoAsset(processed);
+      setPendingLogoUrl(processed.dataUrl);
+      toast.info('Logo preview ready — click "Save Branding" to apply across all devices.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to process selected logo file.');
+    } finally {
+      setProcessingLogo(false);
+    }
+  };
+
+  const handleRemoveLogo = () => {
+    setStagedLogoAsset(null);
+    setPendingLogoUrl('');
+  };
+
+  const handleResetDefaultEmblem = () => {
+    setStagedLogoAsset(null);
+    setPendingLogoUrl(ASSETS.emblem);
+  };
+
+  const handleSaveBranding = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = brandingName.trim();
+    if (!cleanName) {
+      toast.error('Academy Name cannot be empty.');
+      return;
+    }
+    setSavingBranding(true);
+    try {
+      let nextLogoUrl = pendingLogoUrl.trim();
+      if (stagedLogoAsset) {
+        const uploaded = await uploadAcademyLogoToCloud(stagedLogoAsset);
+        nextLogoUrl = uploaded.url;
+      }
+      await updateSettings({
+        academyName: cleanName,
+        tagline: brandingTagline.trim(),
+        logoUrl: nextLogoUrl,
+        brandingCustomized: true,
+      });
+      setStagedLogoAsset(null);
+      setPendingLogoUrl(nextLogoUrl);
+      toast.success('Academy branding saved to Firebase');
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Failed to save branding to Firebase. Changes remain in draft.'
+      );
+    } finally {
+      setSavingBranding(false);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -241,7 +337,7 @@ export function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `al_miftah_firebase_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `growmore_firebase_backup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success('Exported live Firebase JSON backup');
@@ -267,8 +363,11 @@ export function SettingsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Academy Settings"
-        description="Configure academy branding, classes & sections, default monthly fees, teacher portal permissions, notices, and Firebase backups."
-        breadcrumbs={[{ label: 'Al Miftah Academy' }, { label: 'Settings' }]}
+        description="Configure academy branding, logo, classes & sections, default monthly fees, teacher portal permissions, notices, and Firebase backups."
+        breadcrumbs={[
+          { label: settings.academyName?.trim() || 'Growmore Academy' },
+          { label: 'Settings' },
+        ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <PWAInstallButton variant="card" />
@@ -282,7 +381,7 @@ export function SettingsPage() {
 
       <Tabs defaultValue="academy">
         <TabsList className="w-full justify-start overflow-x-auto">
-          <TabsTrigger value="academy">Academy &amp; Theme</TabsTrigger>
+          <TabsTrigger value="academy">Academy &amp; Branding</TabsTrigger>
           <TabsTrigger value="classes">Classes &amp; Sections</TabsTrigger>
           <TabsTrigger value="fees">Fee &amp; Attendance Rules</TabsTrigger>
           <TabsTrigger value="permissions">Teacher Permissions</TabsTrigger>
@@ -290,29 +389,236 @@ export function SettingsPage() {
           <TabsTrigger value="data">Backup &amp; Activity Logs</TabsTrigger>
         </TabsList>
 
-        {/* Academy Profile & Theme */}
+        {/* Academy Branding, Profile & Theme */}
         <TabsContent value="academy" className="space-y-4">
+          {/* Dedicated Academy Branding Card */}
+          <Card className="overflow-hidden border-[#E2E8F0]">
+            <CardHeader className="border-b border-[#E2E8F0]/80 bg-gradient-to-r from-[#F8FAFC] to-white">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-[#1E1B4B]">
+                    <ImagePlus className="h-5 w-5 text-[#4F46E5]" />
+                    Academy Branding &amp; Logo
+                  </CardTitle>
+                  <CardDescription>
+                    Customize your academy name, tagline, and official logo across the sidebar, login page, dashboards, and printed reports.
+                  </CardDescription>
+                </div>
+                {brandingDirty ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#F59E0B]/40 bg-[#FEF3C7] px-2.5 py-1 text-xs font-semibold text-[#92400E]">
+                    Unsaved changes
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#10B981]/30 bg-[#ECFDF5] px-2.5 py-1 text-xs font-semibold text-[#047857]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Synced with Firebase
+                  </span>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <form onSubmit={handleSaveBranding} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {/* Left: Logo Upload & Preview */}
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                      Live Brand Preview
+                    </div>
+
+                    {/* Simulated Sidebar / Login Lockup Preview */}
+                    <div className="flex items-center gap-3.5 rounded-xl bg-gradient-to-r from-[#1E1B4B] to-[#312E81] p-3.5 text-white shadow-sm">
+                      <AcademyLogoMark
+                        logoUrl={pendingLogoUrl}
+                        academyName={brandingName.trim() || 'Growmore Academy'}
+                        className="h-14 w-14 rounded-xl p-1 shadow-md ring-1 ring-white/20"
+                        imgClassName="rounded-lg"
+                        fallbackClassName="rounded-lg"
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate font-display text-base font-bold text-white">
+                          {brandingName.trim() || 'Growmore Academy'}
+                        </div>
+                        <div className="truncate text-xs text-[#C7D2FE]">
+                          {brandingTagline.trim() || 'Inspiring Excellence, Shaping Futures'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <input
+                      ref={logoInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleLogoFileChange}
+                      className="sr-only"
+                      aria-label="Upload Academy Logo"
+                    />
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={processingLogo || savingBranding}
+                        onClick={() => logoInputRef.current?.click()}
+                      >
+                        {processingLogo ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : pendingLogoUrl ? (
+                          <RefreshCw className="h-4 w-4 text-[#4F46E5]" />
+                        ) : (
+                          <ImagePlus className="h-4 w-4 text-[#4F46E5]" />
+                        )}
+                        {processingLogo
+                          ? 'Processing...'
+                          : pendingLogoUrl
+                          ? 'Replace Logo'
+                          : 'Upload Logo'}
+                      </Button>
+
+                      {pendingLogoUrl && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={savingBranding}
+                          onClick={handleRemoveLogo}
+                          className="text-[#DC2626] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          Remove Logo
+                        </Button>
+                      )}
+
+                      {pendingLogoUrl !== ASSETS.emblem && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={savingBranding}
+                          onClick={handleResetDefaultEmblem}
+                        >
+                          <RotateCcw className="h-4 w-4" />
+                          Default Emblem
+                        </Button>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] leading-relaxed text-[#64748B]">
+                      Supports PNG, JPG, JPEG, or WebP up to 5 MB. Large logos are automatically
+                      optimized for crisp rendering across mobile, tablet, and desktop.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Right: Academy Name, Tagline, Theme & Save */}
+                <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="branding-academy-name">Academy Name *</Label>
+                      <Input
+                        id="branding-academy-name"
+                        placeholder="e.g., Growmore Academy"
+                        value={brandingName}
+                        onChange={(e) => setBrandingName(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="branding-tagline">Tagline / Motto</Label>
+                      <Input
+                        id="branding-tagline"
+                        placeholder="e.g., Inspiring Excellence, Shaping Futures"
+                        value={brandingTagline}
+                        onChange={(e) => setBrandingTagline(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="flex items-center gap-1.5">
+                        <Palette className="h-3.5 w-3.5 text-[#4F46E5]" />
+                        Sidebar Active Accent
+                      </Label>
+                      <div className="flex flex-wrap gap-2">
+                        {(
+                          [
+                            { id: 'royal', label: 'Royal Indigo', color: 'bg-[#4F46E5]' },
+                            { id: 'cyan', label: 'Cyan', color: 'bg-[#06B6D4]' },
+                            { id: 'purple', label: 'Violet', color: 'bg-[#7C3AED]' },
+                            { id: 'emerald', label: 'Emerald', color: 'bg-[#10B981]' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={async () => {
+                              setForm((f) => ({ ...f, themeAccent: opt.id }));
+                              try {
+                                await updateSettings({ themeAccent: opt.id });
+                                toast.success(`Theme accent set to ${opt.label}`);
+                              } catch (err) {
+                                toast.error(err instanceof Error ? err.message : 'Update failed');
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                              form.themeAccent === opt.id
+                                ? 'border-[#1E1B4B] bg-[#1E1B4B] text-white'
+                                : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F8FAFC]'
+                            }`}
+                          >
+                            <span className={`h-2.5 w-2.5 rounded-full ${opt.color}`} />
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
+                    <span className="text-xs text-[#64748B]">
+                      {stagedLogoAsset
+                        ? `Staged logo ready (${stagedLogoAsset.width}×${stagedLogoAsset.height}px · ${Math.max(1, Math.round(stagedLogoAsset.sizeBytes / 1024))} KB)`
+                        : 'Only Super Admins can modify academy branding.'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {brandingDirty && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={savingBranding}
+                          onClick={() => {
+                            setBrandingName(settings.academyName?.trim() || 'Growmore Academy');
+                            setBrandingTagline(
+                              settings.tagline || 'Inspiring Excellence, Shaping Futures'
+                            );
+                            setStagedLogoAsset(null);
+                            setPendingLogoUrl(settings.logoUrl ?? '');
+                          }}
+                        >
+                          Discard
+                        </Button>
+                      )}
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={savingBranding || processingLogo}
+                      >
+                        {savingBranding ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Save className="h-4 w-4" />
+                        )}
+                        {savingBranding ? 'Saving to Cloud...' : 'Save Branding'}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
-              <CardTitle>Academy Details, Logo &amp; Theme Accent</CardTitle>
-              <CardDescription>Displayed in the sidebar, receipts, and printed reports</CardDescription>
+              <CardTitle>Contact Details</CardTitle>
+              <CardDescription>Displayed on printed fee receipts and official academy reports</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSave} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label>Academy Name</Label>
-                  <Input
-                    value={form.academyName}
-                    onChange={(e) => setForm((f) => ({ ...f, academyName: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Tagline / Motto</Label>
-                  <Input
-                    value={form.tagline}
-                    onChange={(e) => setForm((f) => ({ ...f, tagline: e.target.value }))}
-                  />
-                </div>
                 <div className="space-y-1.5">
                   <Label>Phone</Label>
                   <Input
@@ -334,63 +640,10 @@ export function SettingsPage() {
                     onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Academy Logo URL</Label>
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={form.logoUrl || ASSETS.emblem}
-                      alt="Logo Preview"
-                      referrerPolicy="no-referrer"
-                      className="h-9 w-9 rounded-lg border border-[#E2E8F0] object-cover shrink-0"
-                    />
-                    <Input
-                      value={form.logoUrl ?? ASSETS.emblem}
-                      onChange={(e) => setForm((f) => ({ ...f, logoUrl: e.target.value }))}
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="flex items-center gap-1.5">
-                    <Palette className="h-3.5 w-3.5" />
-                    Theme Accent
-                  </Label>
-                  <div className="flex flex-wrap gap-2">
-                    {(
-                      [
-                        { id: 'royal', label: 'Royal Blue', color: 'bg-[#2563EB]' },
-                        { id: 'cyan', label: 'Cyan', color: 'bg-[#06B6D4]' },
-                        { id: 'purple', label: 'Purple', color: 'bg-[#8B5CF6]' },
-                        { id: 'emerald', label: 'Emerald', color: 'bg-[#16A34A]' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={async () => {
-                          setForm((f) => ({ ...f, themeAccent: opt.id }));
-                          try {
-                            await updateSettings({ themeAccent: opt.id });
-                            toast.success(`Theme accent set to ${opt.label}`);
-                          } catch (err) {
-                            toast.error(err instanceof Error ? err.message : 'Update failed');
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium cursor-pointer ${
-                          form.themeAccent === opt.id
-                            ? 'border-[#25205B] bg-[#25205B] text-white'
-                            : 'border-[#E2E8F0] bg-white text-[#17233B]'
-                        }`}
-                      >
-                        <span className={`h-2.5 w-2.5 rounded-full ${opt.color}`} />
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="sm:col-span-2 pt-2">
+                <div className="sm:col-span-2 pt-1">
                   <Button type="submit" variant="primary" disabled={saving}>
                     <Save className="h-4 w-4" />
-                    {saving ? 'Saving...' : 'Save Academy Profile'}
+                    {saving ? 'Saving...' : 'Save Contact Details'}
                   </Button>
                 </div>
               </form>

@@ -10,6 +10,7 @@ import { Loader2 } from 'lucide-react';
 import { Toaster } from 'sonner';
 
 import { AppShell } from '@/components/shared/AppShell';
+import { AcademyLogoMark } from '@/components/shared/AcademyLogoMark';
 import { ErrorBoundary } from '@/components/shared/ErrorBoundary';
 import { FirebaseProvider } from '@/components/shared/FirebaseProvider';
 import { PermissionGate } from '@/components/shared/PermissionGate';
@@ -54,14 +55,23 @@ function AuthGuard() {
   const authReady = useErpStore((s) => s.authReady);
   const isAuthenticated = useErpStore((s) => s.isAuthenticated);
   const dataLoaded = useErpStore((s) => s.dataLoaded);
+  const settings = useErpStore((s) => s.settings);
+  const academyName = settings.academyName?.trim() || 'Growmore Academy';
 
   if (!authReady || (isAuthenticated && !dataLoaded)) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F3F6FC] p-6 text-center">
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-8 py-6 shadow-sm">
-          <Loader2 className="h-7 w-7 animate-spin text-[#5B55F4]" />
-          <div className="font-display text-base font-bold text-[#25205B]">
-            Al Miftah Academy
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F7FB] p-6 text-center">
+        <div className="flex flex-col items-center gap-3.5 rounded-2xl border border-[#E2E8F0] bg-white px-8 py-7 shadow-[0_8px_30px_rgba(30,27,75,0.06)]">
+          <AcademyLogoMark
+            logoUrl={settings.logoUrl}
+            academyName={academyName}
+            className="h-12 w-12 rounded-xl border border-[#E2E8F0] p-0.5 shadow-xs"
+            imgClassName="rounded-lg"
+            fallbackClassName="rounded-lg"
+          />
+          <div className="flex items-center gap-2 font-display text-base font-bold text-[#1E1B4B]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" />
+            <span>{academyName}</span>
           </div>
           <p className="text-xs text-[#64748B]">
             {!authReady ? 'Checking session...' : 'Syncing academy records from Firebase...'}
@@ -78,11 +88,21 @@ function AuthGuard() {
   return <Outlet />;
 }
 
+function DocumentTitleSync() {
+  const academyName = useErpStore((s) => s.settings.academyName);
+  React.useEffect(() => {
+    const cleanName = academyName?.trim() || 'Growmore Academy';
+    document.title = `${cleanName} · Management System`;
+  }, [academyName]);
+  return null;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <FirebaseProvider>
+          <DocumentTitleSync />
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<LoginPage />} />

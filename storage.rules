@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrapOwner() {
+      return isSignedIn()
+        && request.auth.token.email == 'growmoreinstitute.pk@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapOwner()
+        || (
+          isSignedIn()
+          && firestore.exists(/databases/ai-studio-almiftahacademye-b0a71ea9-12ea-474f-8ec2-7b0957eb8003/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // Academy branding logos: readable for login/UI display, strictly Admin-only writes
+    match /branding/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && fileName.matches('^academy-logo-[a-zA-Z0-9_-]+\\.(png|jpg|jpeg|webp)$')
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('^image/(png|jpeg|webp)$');
+      allow delete: if isAdmin();
+    }
+
+    // Deny all other storage paths by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

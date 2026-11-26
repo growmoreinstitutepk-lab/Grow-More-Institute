@@ -36,8 +36,8 @@ import {
 } from '@/lib/permissions';
 import type { UserRole } from '@/types/erp';
 import { cn } from '@/lib/utils';
-import { ASSETS } from '@/data/defaults';
 import { getFormattedToday } from '@/lib/dateUtils';
+import { AcademyLogoMark } from '@/components/shared/AcademyLogoMark';
 import { StudentFormModal } from '@/components/students/StudentFormModal';
 import { PWAInstallButton } from '@/components/shared/PWAInstallButton';
 import { OnlineStatusBanner } from '@/components/shared/OnlineStatusBanner';
@@ -82,6 +82,8 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const searchBoxRef = React.useRef<HTMLDivElement>(null);
+  const notifBoxRef = React.useRef<HTMLDivElement>(null);
 
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -155,17 +157,34 @@ export function AppShell() {
     ).length;
   }, [disciplineRecords, scopedStudents]);
 
-  // Keyboard shortcut Cmd/Ctrl+K for global search
+  // Keyboard shortcut Cmd/Ctrl+K, Escape & outside-click to dismiss popovers cleanly
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         searchInputRef.current?.focus();
         setSearchOpen(true);
+      } else if (e.key === 'Escape') {
+        setSearchOpen(false);
+        setNotifOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (searchBoxRef.current && !searchBoxRef.current.contains(target)) {
+        setSearchOpen(false);
+      }
+      if (notifBoxRef.current && !notifBoxRef.current.contains(target)) {
+        setNotifOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
   }, []);
 
   const handleRoleSwitch = (nextRole: UserRole) => {
@@ -187,7 +206,7 @@ export function AppShell() {
     setNotifOpen(false);
   }, [location.pathname, location.search]);
 
-  const logoSrc = settings.logoUrl || ASSETS.emblem;
+  const academyName = settings.academyName?.trim() || 'Growmore Academy';
   const normalizedRole: UserRole = adminMode ? 'academy_owner' : 'teacher';
 
   const activeCampusLabel =
@@ -210,7 +229,9 @@ export function AppShell() {
       ? 'bg-[#06B6D4] text-white shadow-[0_6px_18px_rgba(6,182,212,0.35)]'
       : settings.themeAccent === 'emerald'
       ? 'bg-[#10B981] text-white shadow-[0_6px_18px_rgba(16,185,129,0.35)]'
-      : 'bg-gradient-to-r from-[#5B55F4] to-[#6E68FF] text-white shadow-[0_6px_18px_rgba(91,85,244,0.40)]';
+      : settings.themeAccent === 'purple'
+      ? 'bg-[#7C3AED] text-white shadow-[0_6px_18px_rgba(124,58,237,0.35)]'
+      : 'bg-gradient-to-r from-[#4F46E5] to-[#6366F1] text-white shadow-[0_6px_18px_rgba(79,70,229,0.38)]';
 
   const renderNavLink = (item: NavItem) => {
     const Icon = item.icon;
@@ -273,24 +294,23 @@ export function AppShell() {
   };
 
   const SidebarContent = (
-    <div className="flex h-full flex-col bg-gradient-to-b from-[#25205B] via-[#211C54] to-[#1A1645] text-white">
+    <div className="flex h-full flex-col bg-gradient-to-b from-[#1E1B4B] via-[#191642] to-[#131036] text-white">
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 shadow-sm">
-            <img
-              src={logoSrc}
-              alt={settings.academyName}
-              referrerPolicy="no-referrer"
-              className="h-full w-full rounded-lg object-cover"
-            />
-          </div>
+          <AcademyLogoMark
+            logoUrl={settings.logoUrl}
+            academyName={academyName}
+            className="h-9 w-9 rounded-xl p-0.5 shadow-sm ring-1 ring-white/20"
+            imgClassName="rounded-lg"
+            fallbackClassName="rounded-lg"
+          />
           {!collapsed && (
             <div className="min-w-0">
               <div className="truncate font-display text-sm font-bold tracking-tight text-white">
-                {settings.academyName}
+                {academyName}
               </div>
-              <div className="truncate text-[11px] text-[#C4C2F0]">
+              <div className="truncate text-[11px] text-[#C7D2FE]">
                 {adminMode ? activeCampusLabel : 'Teacher Portal'}
               </div>
             </div>
@@ -400,7 +420,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-[#F3F6FC] text-[#17233B]">
+    <div className="flex min-h-screen overflow-x-hidden bg-[#F4F7FB] text-[#0F172A]">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
@@ -415,7 +435,7 @@ export function AppShell() {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden no-print">
           <div
-            className="fixed inset-0 bg-[#25205B]/55 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-[#1E1B4B]/60 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
           <aside className="relative z-10 h-full w-[264px] shrink-0 shadow-2xl">{SidebarContent}</aside>
@@ -425,13 +445,13 @@ export function AppShell() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">
         {/* Top White Navigation Bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white px-4 lg:px-6 no-print">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-xs px-4 lg:px-6 no-print">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             {/* Mobile drawer button */}
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] text-[#17233B] hover:bg-[#F3F6FC] cursor-pointer shrink-0"
+              className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F4F7FB] cursor-pointer shrink-0"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
@@ -441,7 +461,7 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setCollapsed((c) => !c)}
-              className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F3F6FC] hover:text-[#25205B] transition-colors cursor-pointer shrink-0"
+              className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F4F7FB] hover:text-[#1E1B4B] transition-colors cursor-pointer shrink-0"
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
@@ -449,13 +469,13 @@ export function AppShell() {
 
             {/* Compact Breadcrumb */}
             <div className="hidden xl:flex items-center gap-1.5 text-xs text-[#64748B] whitespace-nowrap shrink-0">
-              <span className="font-medium text-[#25205B]">{settings.academyName}</span>
+              <span className="font-semibold text-[#1E1B4B]">{academyName}</span>
               <ChevronRight className="h-3.5 w-3.5 text-[#94A3B8]" />
               <span className="font-medium text-[#64748B]">{currentBreadcrumb}</span>
             </div>
 
             {/* Global Search */}
-            <div className="relative w-full max-w-xs sm:max-w-sm">
+            <div ref={searchBoxRef} className="relative w-full max-w-xs sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
               <input
                 ref={searchInputRef}
@@ -467,7 +487,7 @@ export function AppShell() {
                   setSearchOpen(true);
                 }}
                 placeholder="Search students, roll #, pages..."
-                className="h-9 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-12 text-xs sm:text-sm text-[#17233B] placeholder:text-[#64748B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B55F4] transition-colors"
+                className="h-9 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-12 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] transition-colors"
               />
               <kbd className="pointer-events-none hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 items-center rounded-md border border-[#E2E8F0] bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#64748B]">
                 ⌘K
@@ -602,16 +622,16 @@ export function AppShell() {
             <PWAInstallButton variant="header" />
 
             {/* Notifications */}
-            <div className="relative">
+            <div ref={notifBoxRef} className="relative">
               <button
                 type="button"
                 onClick={() => setNotifOpen((o) => !o)}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#17233B] hover:bg-[#F3F6FC] transition-colors cursor-pointer"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F7FB] transition-colors cursor-pointer"
                 aria-label="Notifications"
               >
                 <Bell className="h-4 w-4" />
                 {notices.length + pendingComplaintsCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#5B55F4] px-1 text-[10px] font-bold text-white tabular-nums">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[10px] font-bold text-white tabular-nums">
                     {notices.length + pendingComplaintsCount}
                   </span>
                 )}
@@ -719,7 +739,7 @@ export function AppShell() {
               onClick={() => navigate(item.to)}
               className={cn(
                 'flex flex-col items-center justify-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium cursor-pointer',
-                isAct ? 'text-[#5B55F4]' : 'text-[#64748B]'
+                isAct ? 'text-[#4F46E5]' : 'text-[#64748B]'
               )}
             >
               <Icon className="h-4 w-4" />

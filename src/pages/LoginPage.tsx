@@ -14,10 +14,10 @@ import {
   Loader2,
   ShieldCheck,
 } from 'lucide-react';
-import { ASSETS } from '@/data/defaults';
 import { auth, googleProvider } from '@/lib/firebase';
 import { ROLE_DEFINITIONS } from '@/lib/permissions';
 import { useErpStore } from '@/store/useErpStore';
+import { AcademyLogoMark } from '@/components/shared/AcademyLogoMark';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -81,7 +81,7 @@ export function LoginPage() {
     setLoadingEmail(true);
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password);
-      toast.success('Signed in to Al Miftah Academy');
+      toast.success(`Signed in to ${settings.academyName?.trim() || 'Growmore Academy'}`);
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code ?? '';
       if (code === 'auth/operation-not-allowed') {
@@ -120,81 +120,95 @@ export function LoginPage() {
   };
 
   const displayError = localError || authError;
+  const academyName = settings.academyName?.trim() || 'Growmore Academy';
+  const academyTagline = settings.tagline?.trim() || 'Inspiring Excellence, Shaping Futures';
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row bg-[#F3F6FC]">
-      {/* Left Deep Navy-Purple Brand Panel */}
-      <div className="flex flex-col justify-between bg-gradient-to-br from-[#25205B] via-[#312A75] to-[#5B55F4] p-7 text-white lg:w-[45%] lg:p-12">
-        <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-2xl bg-white p-1 shadow-md">
-            <img
-              src={settings.logoUrl || ASSETS.emblem}
-              alt={settings.academyName}
-              referrerPolicy="no-referrer"
-              className="h-full w-full rounded-xl object-cover"
-            />
-          </div>
-          <div>
-            <div className="font-display text-xl font-bold tracking-tight">
-              {settings.academyName}
+    <div className="flex min-h-screen flex-col lg:flex-row bg-[#F4F7FB]">
+      {/* Brand Panel (Clean & compact on mobile, full hero showcase on desktop) */}
+      <div className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-[#1E1B4B] via-[#2B2670] to-[#4F46E5] px-5 py-6 text-white sm:p-8 lg:w-[45%] lg:p-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-white/10 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 -left-10 h-52 w-52 rounded-full bg-[#10B981]/15 blur-3xl"
+        />
+
+        <div className="relative flex items-center gap-3.5">
+          <AcademyLogoMark
+            logoUrl={settings.logoUrl}
+            academyName={academyName}
+            className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl p-1 shadow-lg ring-1 ring-white/25"
+            imgClassName="rounded-xl"
+            fallbackClassName="rounded-xl"
+          />
+          <div className="min-w-0">
+            <div className="truncate font-display text-lg sm:text-xl font-bold tracking-tight text-white">
+              {academyName}
             </div>
-            <div className="text-xs text-[#BAE6FD]">{settings.tagline}</div>
+            <div className="truncate text-xs text-[#C7D2FE]">{academyTagline}</div>
           </div>
         </div>
 
-        <div className="my-8 space-y-5 lg:my-10">
-          <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-3xl lg:text-4xl">
-            Simple, modern, and cloud-synced academy management for daily operations.
+        <div className="relative hidden lg:block my-10 space-y-5">
+          <h1 className="font-display text-3xl xl:text-4xl font-bold leading-tight text-balance">
+            Modern, cloud-synced academic &amp; finance management for your institution.
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-[#E0E7FF]">
-            Manage real students, tap-friendly daily attendance, Cash / JazzCash / Easypaisa fee
-            receipts, student complaints, and Super Admin &amp; Teacher portals with Firebase Cloud
-            Firestore.
+            Manage enrolled students, daily attendance, Cash / JazzCash / Easypaisa fee
+            receipts, student complaints, and Super Admin &amp; Teacher portals with real-time
+            Firebase persistence.
           </p>
 
           <div className="grid grid-cols-3 gap-3 pt-4 border-t border-white/15 max-w-md text-xs">
-            <div className="rounded-2xl bg-white/10 p-3 backdrop-blur-xs">
-              <div className="font-mono text-sm font-bold text-[#67E8F9]">Cloud</div>
-              <div className="text-[#E0E7FF]">Firestore Sync</div>
+            <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+              <div className="font-mono text-sm font-bold text-[#6EE7B7]">Live Sync</div>
+              <div className="mt-0.5 text-[#E0E7FF]">Cloud Firestore</div>
             </div>
-            <div className="rounded-2xl bg-white/10 p-3 backdrop-blur-xs">
-              <div className="font-mono text-sm font-bold text-white">2 Roles</div>
-              <div className="text-[#E0E7FF]">Admin &amp; Teacher</div>
+            <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+              <div className="font-mono text-sm font-bold text-white">2 Portals</div>
+              <div className="mt-0.5 text-[#E0E7FF]">Admin &amp; Teacher</div>
             </div>
-            <div className="rounded-2xl bg-white/10 p-3 backdrop-blur-xs">
-              <div className="font-mono text-sm font-bold text-[#6EE7B7]">PWA</div>
-              <div className="text-[#E0E7FF]">Installable App</div>
+            <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+              <div className="font-mono text-sm font-bold text-[#A5B4FC]">Mobile Ready</div>
+              <div className="mt-0.5 text-[#E0E7FF]">Installable PWA</div>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-[#E0E7FF]">
-          <ShieldCheck className="h-4 w-4 text-[#67E8F9] shrink-0" />
-          <span>Al Miftah Academy Management System · Secured by Firebase Authentication</span>
+        <p className="relative mt-3 text-xs text-[#E0E7FF] lg:hidden leading-relaxed">
+          Cloud-synced student directory, daily attendance, fee desk &amp; role-based portals.
+        </p>
+
+        <div className="relative hidden lg:flex items-center gap-2 text-xs text-[#E0E7FF]">
+          <ShieldCheck className="h-4 w-4 text-[#6EE7B7] shrink-0" />
+          <span>{academyName} Management System · Secured by Firebase Authentication</span>
         </div>
       </div>
 
       {/* Right Sign-In Card */}
-      <div className="flex flex-1 items-center justify-center p-5 sm:p-8 lg:p-12">
-        <div className="w-full max-w-lg space-y-6 rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-8 shadow-[0_4px_20px_rgba(37,32,91,0.05)]">
+      <div className="flex flex-1 items-center justify-center p-4 sm:p-8 lg:p-12">
+        <div className="w-full max-w-md sm:max-w-lg space-y-5 sm:space-y-6 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-8 shadow-[0_10px_35px_rgba(30,27,75,0.06)]">
           <div>
-            <h2 className="font-display text-xl font-bold text-[#25205B]">
-              Sign in to Academy Portal
+            <h2 className="font-display text-xl font-bold text-[#1E1B4B]">
+              Sign in to {academyName}
             </h2>
-            <p className="mt-1 text-sm text-[#64748B]">
+            <p className="mt-1 text-xs sm:text-sm text-[#64748B]">
               Sign in with Google or your Academy Email &amp; Password. Access is assigned by role.
             </p>
           </div>
 
           {/* Portal Guidance Tabs */}
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F3F6FC] p-1">
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F4F7FB] p-1">
             <button
               type="button"
               onClick={() => setPortalMode('academy_owner')}
               className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-all cursor-pointer ${
                 portalMode === 'academy_owner'
-                  ? 'bg-[#25205B] text-white shadow-sm'
-                  : 'text-[#64748B] hover:text-[#17233B]'
+                  ? 'bg-[#1E1B4B] text-white shadow-sm'
+                  : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
               <ShieldCheck className="h-4 w-4" />
@@ -205,8 +219,8 @@ export function LoginPage() {
               onClick={() => setPortalMode('teacher')}
               className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-all cursor-pointer ${
                 portalMode === 'teacher'
-                  ? 'bg-[#5B55F4] text-white shadow-sm'
-                  : 'text-[#64748B] hover:text-[#17233B]'
+                  ? 'bg-[#4F46E5] text-white shadow-sm'
+                  : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
               <GraduationCap className="h-4 w-4" />
@@ -214,15 +228,15 @@ export function LoginPage() {
             </button>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#4755F9]">
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569]">
             {portalMode === 'academy_owner' ? (
-              <span className="text-[#475569]">
-                Super Admin accounts have full control over students, fees, teachers, and academy settings.
+              <span>
+                Super Admin accounts have full control over students, fees, teachers, branding, and academy settings.
               </span>
             ) : (
-              <span className="text-[#475569]">
+              <span>
                 Teachers sign in with the email address registered by the Super Admin under{' '}
-                <strong className="text-[#25205B]">Teachers</strong>.
+                <strong className="text-[#1E1B4B]">Teachers</strong>.
               </span>
             )}
           </div>
@@ -301,7 +315,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={handleForgotPassword}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#5B55F4] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#4F46E5] hover:underline cursor-pointer"
                 >
                   <KeyRound className="h-3 w-3" />
                   Forgot password?

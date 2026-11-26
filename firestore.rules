@@ -220,12 +220,32 @@ service cloud.firestore {
       allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
+    // Public Academy Branding (Non-PII: Name, Tagline, Logo, Accent for Login & Cross-Device Display)
+    match /branding/{brandId} {
+      allow get: if brandId == 'public';
+      allow list: if false;
+      allow create, update: if brandId == 'public'
+        && isAdmin()
+        && request.resource.data.keys().hasAll(['academyName'])
+        && request.resource.data.keys().hasOnly([
+          'academyName', 'tagline', 'logoUrl', 'themeAccent', 'brandingCustomized', 'updatedAt'
+        ])
+        && isValidNonEmptyStr(request.resource.data.academyName, 160)
+        && (!('tagline' in request.resource.data) || isValidOptStr(request.resource.data.tagline, 200))
+        && (!('logoUrl' in request.resource.data) || isValidOptStr(request.resource.data.logoUrl, 250000))
+        && (!('themeAccent' in request.resource.data) || request.resource.data.themeAccent in ['royal', 'cyan', 'purple', 'emerald'])
+        && (!('brandingCustomized' in request.resource.data) || request.resource.data.brandingCustomized is bool);
+      allow delete: if false;
+    }
+
     // Global Academy Settings & Academic Structure
     match /settings/{settingId} {
       allow get, list: if isAdmin() || isActiveTeacher();
       allow create, update: if isValidId(settingId)
         && isAdmin()
         && isValidNonEmptyStr(request.resource.data.academyName, 160)
+        && (!('tagline' in request.resource.data) || isValidOptStr(request.resource.data.tagline, 200))
+        && (!('logoUrl' in request.resource.data) || isValidOptStr(request.resource.data.logoUrl, 250000))
         && isValidNonEmptyStr(request.resource.data.currencySymbol, 20)
         && request.resource.data.defaultMonthlyFee is number
         && request.resource.data.defaultMonthlyFee >= 0

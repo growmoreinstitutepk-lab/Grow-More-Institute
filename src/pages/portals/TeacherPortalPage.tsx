@@ -15,9 +15,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { useErpStore } from '@/store/useErpStore';
-import { ASSETS } from '@/data/defaults';
 import { getTodayIso } from '@/lib/dateUtils';
 import { calculateStudentLedgerSummary } from '@/lib/accounting';
+import { AcademyLogoMark } from '@/components/shared/AcademyLogoMark';
 import { StatCard } from '@/components/shared/StatCard';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { IslamicAyatBanner } from '@/components/shared/IslamicAyatBanner';
@@ -156,29 +156,30 @@ export function TeacherPortalPage() {
 
   return (
     <div className="space-y-6">
-      {/* Reference-Aligned Teacher Portal Welcome Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1E1E5A] via-[#3730A3] to-[#5B55F4] p-6 text-white shadow-md">
+      {/* Modern Growmore Teacher Portal Welcome Banner */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1E1B4B] via-[#312E81] to-[#4F46E5] p-5 sm:p-6 text-white shadow-md">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-white/8 blur-2xl"
+          className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-white/10 blur-2xl"
         />
 
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4 sm:items-center">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white p-1.5 shadow-md">
-              <img
-                src={settings.logoUrl || ASSETS.emblem}
-                alt={settings.academyName}
-                referrerPolicy="no-referrer"
-                className="h-full w-full rounded-xl object-cover"
-              />
-            </div>
+            <AcademyLogoMark
+              logoUrl={settings.logoUrl}
+              academyName={settings.academyName?.trim() || 'Growmore Academy'}
+              className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl p-1.5 shadow-md ring-1 ring-white/25"
+              imgClassName="rounded-xl"
+              fallbackClassName="rounded-xl"
+            />
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="inline-flex items-center rounded-md bg-[#161345]/85 px-2.5 py-0.5 font-semibold text-white">
                   Teacher Portal
                 </span>
-                <span className="font-medium text-[#BAE6FD]">{settings.academyName}</span>
+                <span className="font-medium text-[#BAE6FD]">
+                  {settings.academyName?.trim() || 'Growmore Academy'}
+                </span>
                 <span className="text-white/75">· {teacher?.designation ?? 'Teacher'}</span>
               </div>
               <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
@@ -205,9 +206,9 @@ export function TeacherPortalPage() {
               <button
                 type="button"
                 onClick={() => navigate('/attendance')}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-xs sm:text-sm font-semibold text-[#25205B] shadow-sm transition-all hover:bg-[#F3F6FC] active:scale-[0.98] cursor-pointer"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-xs sm:text-sm font-semibold text-[#1E1B4B] shadow-sm transition-all hover:bg-[#F4F7FB] active:scale-[0.98] cursor-pointer"
               >
-                <CheckSquare className="h-4 w-4 text-[#5B55F4]" />
+                <CheckSquare className="h-4 w-4 text-[#4F46E5]" />
                 <span>Take Attendance</span>
               </button>
             )}
@@ -220,7 +221,7 @@ export function TeacherPortalPage() {
       {/* Teacher Overview KPIs */}
       <div className="space-y-3.5">
         <div className="flex items-center gap-2">
-          <TrendingUp className="h-4 w-4 text-[#5B55F4]" />
+          <TrendingUp className="h-4 w-4 text-[#4F46E5]" />
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
             Class Overview
           </h2>
@@ -280,7 +281,7 @@ export function TeacherPortalPage() {
       {quickActions.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <Zap className="h-4 w-4 text-[#5B55F4]" />
+            <Zap className="h-4 w-4 text-[#4F46E5]" />
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
               Quick Actions
             </h2>
@@ -293,7 +294,7 @@ export function TeacherPortalPage() {
                   key={action.label}
                   type="button"
                   onClick={action.onClick}
-                  className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 text-left shadow-[0_2px_10px_rgba(23,35,59,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#5B55F4]/45 hover:shadow-md cursor-pointer"
+                  className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 text-left shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#4F46E5]/45 hover:shadow-md cursor-pointer"
                 >
                   <span
                     className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs transition-transform duration-150 group-hover:scale-105 ${action.iconBg}`}
@@ -301,7 +302,7 @@ export function TeacherPortalPage() {
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <div className="truncate text-xs sm:text-sm font-bold text-[#25205B]">
+                    <div className="truncate text-xs sm:text-sm font-bold text-[#1E1B4B]">
                       {action.label}
                     </div>
                     <div className="truncate text-[11px] text-[#64748B]">

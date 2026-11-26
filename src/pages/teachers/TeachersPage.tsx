@@ -40,6 +40,7 @@ export function TeachersPage() {
   const sections = useErpStore((s) => s.sections);
   const subjects = useErpStore((s) => s.subjects);
   const students = useErpStore((s) => s.students);
+  const settings = useErpStore((s) => s.settings);
 
   const addStaffMember = useErpStore((s) => s.addStaffMember);
   const updateStaffMember = useErpStore((s) => s.updateStaffMember);
@@ -262,7 +263,10 @@ export function TeachersPage() {
       <PageHeader
         title="Teacher Management"
         description="Manage faculty profiles, assign classes and sections, link teacher emails for Google or password login, and toggle active status."
-        breadcrumbs={[{ label: 'Al Miftah Academy' }, { label: 'Teachers' }]}
+        breadcrumbs={[
+          { label: settings.academyName?.trim() || 'Growmore Academy' },
+          { label: 'Teachers' },
+        ]}
         actions={
           <Button variant="primary" onClick={openAdd}>
             <Plus className="h-4 w-4" />

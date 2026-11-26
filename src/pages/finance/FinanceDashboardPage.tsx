@@ -238,7 +238,7 @@ export function FinanceDashboardPage() {
 
   const handleExportCsv = () => {
     exportToCsv(
-      `al_miftah_fee_ledger_${currentMonthIso}`,
+      `growmore_fee_ledger_${currentMonthIso}`,
       ['Roll #', 'Adm No', 'Student', 'Class', 'Month', 'Monthly Fee', 'Prev Dues', 'Discount/Waiver', 'Paid', 'Balance', 'Status', 'Method', 'Txn Ref', 'Date'],
       filteredRows.map((r) => [
         r.student.rollNo,
@@ -278,7 +278,7 @@ export function FinanceDashboardPage() {
         r.summary.displayFeeStatus,
         r.latestMethod,
       ]),
-      filename: `Al_Miftah_Fee_Ledger_${currentMonthIso}.pdf`,
+      filename: `Growmore_Fee_Ledger_${currentMonthIso}.pdf`,
     });
     toast.success('Downloaded Fee Report PDF');
   };
@@ -292,7 +292,10 @@ export function FinanceDashboardPage() {
             ? 'Track monthly expected fees, Cash/JazzCash/Easypaisa collections, partial payments, previous dues, and class fee structures.'
             : 'Fee status and receivable balances for your assigned classes.'
         }
-        breadcrumbs={[{ label: 'Al Miftah Academy' }, { label: 'Fee Management' }]}
+        breadcrumbs={[
+          { label: settings.academyName?.trim() || 'Growmore Academy' },
+          { label: 'Fee Management' },
+        ]}
         actions={
           <>
             {adminMode && (

@@ -588,6 +588,7 @@ export interface AcademySettings {
   academyName: string;
   tagline: string;
   logoUrl?: string;
+  brandingCustomized?: boolean;
   phone: string;
   email: string;
   website: string;

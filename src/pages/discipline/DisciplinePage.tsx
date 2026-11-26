@@ -55,6 +55,7 @@ export function DisciplinePage() {
   const disciplineRecords = useErpStore((s) => s.disciplineRecords);
   const session = useErpStore((s) => s.session);
   const selectedCampusId = useErpStore((s) => s.selectedCampusId);
+  const settings = useErpStore((s) => s.settings);
 
   const addDisciplineRecord = useErpStore((s) => s.addDisciplineRecord);
   const updateComplaint = useErpStore((s) => s.updateComplaint);
@@ -263,7 +264,10 @@ export function DisciplinePage() {
       <PageHeader
         title="Complaints Management"
         description="Log, prioritize, and track student discipline, attendance, homework, academic, and parent communication complaints."
-        breadcrumbs={[{ label: 'Al Miftah Academy' }, { label: 'Complaints' }]}
+        breadcrumbs={[
+          { label: settings.academyName?.trim() || 'Growmore Academy' },
+          { label: 'Complaints' },
+        ]}
         actions={
           <Button variant="primary" onClick={openNewDrawer}>
             <Plus className="h-4 w-4" />
