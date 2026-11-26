@@ -52,9 +52,9 @@ export function FormDrawer({
               widthClass
             )}
           >
-            <div className="flex items-start justify-between border-b border-[#E2E8F0] px-6 py-4">
+            <div className="flex items-start justify-between border-b border-[#E2E8F0] px-4 py-3.5 sm:px-6 sm:py-4">
               <div>
-                <h2 className="font-display text-lg font-semibold text-[#25205B]">{title}</h2>
+                <h2 className="font-display text-base sm:text-lg font-semibold text-[#25205B]">{title}</h2>
                 {description && <p className="mt-0.5 text-xs text-[#64748B]">{description}</p>}
               </div>
               <button
@@ -67,10 +67,10 @@ export function FormDrawer({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+            <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
 
             {footer && (
-              <div className="flex items-center justify-end gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3.5">
+              <div className="flex items-center justify-end gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 sm:px-6 sm:py-3.5">
                 {footer}
               </div>
             )}

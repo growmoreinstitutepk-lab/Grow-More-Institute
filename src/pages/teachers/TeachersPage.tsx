@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useErpStore } from '@/store/useErpStore';
+import { SUPER_ADMIN_EMAIL } from '@/services/firestoreErp';
 import type { StaffMember } from '@/types/erp';
 import { ASSETS } from '@/data/defaults';
 import { getTodayIso } from '@/lib/dateUtils';
@@ -155,6 +156,10 @@ export function TeachersPage() {
       return;
     }
     const normalizedEmail = form.email.trim().toLowerCase();
+    if (normalizedEmail === SUPER_ADMIN_EMAIL) {
+      toast.error(`${SUPER_ADMIN_EMAIL} is reserved exclusively for the Super Admin account.`);
+      return;
+    }
     const duplicateTeacher = staff.find(
       (t) =>
         t.id !== editingTeacher?.id &&
@@ -276,7 +281,7 @@ export function TeachersPage() {
       />
 
       {/* Colorful KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <StatCard
           label="Total Teachers"
           value={allTeachers.length}

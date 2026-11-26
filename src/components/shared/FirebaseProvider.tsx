@@ -80,6 +80,13 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           clearAuthUser('This account has been deactivated by the Super Admin.');
           return;
         }
+        if (msg === 'EMAIL_NOT_VERIFIED') {
+          await signOut(auth).catch(() => undefined);
+          clearAuthUser(
+            'Please verify your email address or sign in with Google to access Growmore Academy.'
+          );
+          return;
+        }
         clearAuthUser(msg);
       }
     });

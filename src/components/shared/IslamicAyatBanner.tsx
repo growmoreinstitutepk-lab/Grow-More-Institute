@@ -74,7 +74,7 @@ export function IslamicAyatBanner({ className = '' }: { className?: string }) {
   return (
     <section
       aria-label="Daily Quranic Inspiration"
-      className={`relative overflow-hidden rounded-2xl border border-[#37308B]/20 bg-gradient-to-r from-[#25205B] via-[#312A75] to-[#37308B] px-5 py-4 text-white shadow-xs ${className}`}
+      className={`relative overflow-hidden rounded-2xl border border-[#37308B]/20 bg-gradient-to-r from-[#25205B] via-[#312A75] to-[#37308B] px-3.5 py-3 sm:px-5 sm:py-4 text-white shadow-xs ${className}`}
     >
       <svg
         aria-hidden="true"
@@ -87,9 +87,9 @@ export function IslamicAyatBanner({ className = '' }: { className?: string }) {
         <circle cx="50" cy="50" r="22" stroke="currentColor" strokeWidth="1.2" />
       </svg>
 
-      <div className="relative flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="relative flex flex-col gap-2.5 sm:gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-2.5 text-xs">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-[#A5F3FC]">
+          <span className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-white/15 text-[#A5F3FC] shrink-0">
             <BookOpen className="h-4 w-4" />
           </span>
           <div>
@@ -113,14 +113,14 @@ export function IslamicAyatBanner({ className = '' }: { className?: string }) {
             <p
               dir="rtl"
               lang="ar"
-              className="font-arabic text-xl sm:text-2xl font-bold leading-relaxed text-[#FEF3C7]"
+              className="font-arabic text-lg sm:text-2xl font-bold leading-relaxed text-[#FEF3C7]"
             >
               {current.arabic}
             </p>
             <p
               dir="rtl"
               lang="ur"
-              className="font-urdu mt-1 text-sm sm:text-base text-white/95"
+              className="font-urdu mt-0.5 sm:mt-1 text-xs sm:text-base text-white/95"
             >
               {current.urdu}
             </p>

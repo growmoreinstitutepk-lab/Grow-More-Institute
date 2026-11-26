@@ -8,7 +8,7 @@
         "uid": { "type": "string" },
         "email": { "type": "string" },
         "name": { "type": "string" },
-        "role": { "type": "string", "enum": ["academy_owner", "teacher"] },
+        "role": { "type": "string", "enum": ["super_admin", "academy_owner", "teacher"] },
         "status": { "type": "string", "enum": ["active", "inactive"] },
         "campusId": { "type": "string" },
         "linkedTeacherId": { "type": "string" },
@@ -244,7 +244,7 @@
         "assignedSectionIds": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["id", "email", "teacherId", "status", "assignedClassIds"]
-    }
+    },
     "PublicBranding": {
       "title": "Public Branding",
       "description": "Publicly readable non-PII academy name, tagline, theme accent, and logo for login and portal headers",

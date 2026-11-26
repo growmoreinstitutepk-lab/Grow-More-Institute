@@ -15,6 +15,7 @@ import {
   deleteNoticeFromFirestore,
   deleteStudentInFirestore,
   deleteTeacherAndInviteFromFirestore,
+  isSuperAdminRecord,
   normalizeBrandingFields,
   recordFeePaymentTransaction,
   reverseLedgerEntryTransaction,
@@ -32,6 +33,7 @@ import {
   type PublicBrandingDocument,
   type SettingsDocument,
 } from '@/services/firestoreErp';
+import { isAdminRole } from '@/lib/permissions';
 import { getCurrentMonthIso, getMonthLabel, getTodayIso } from '@/lib/dateUtils';
 import { generateId } from '@/lib/utils';
 import type {
@@ -221,7 +223,7 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       authError: null,
       session,
       userRecord,
-      selectedCampusId: session.role === 'academy_owner' ? 'all' : session.campusId || 'camp_main',
+      selectedCampusId: isAdminRole(session.role) ? 'all' : session.campusId || 'camp_main',
     }),
 
   clearAuthUser: (errorMsg = null) =>
@@ -310,12 +312,12 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
 
   switchRole: (role) => {
     const { userRecord } = get();
-    // Only verified academy owners can preview Teacher view; teachers cannot escalate to admin
-    if (userRecord?.role !== 'academy_owner') return;
+    // Only the verified Super Admin account can preview Teacher view; teachers cannot escalate
+    if (!isSuperAdminRecord(userRecord)) return;
     set((state) => ({
       session: {
         ...state.session,
-        role: role === 'teacher' ? 'teacher' : 'academy_owner',
+        role: role === 'teacher' ? 'teacher' : 'super_admin',
       },
     }));
   },

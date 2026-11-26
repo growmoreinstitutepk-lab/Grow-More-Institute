@@ -137,15 +137,15 @@ export function StatCard({
       {/* Colored top accent stripe */}
       <div className={cn('h-1 w-full shrink-0', palette.topBar)} aria-hidden="true" />
 
-      <div className="flex flex-1 flex-col justify-between p-4 sm:p-[18px]">
-        <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
+        <div className="flex items-start justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B] leading-snug">
+            <span className="block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#64748B] leading-snug">
               {label}
             </span>
             <div
               className={cn(
-                'mt-2 font-display text-2xl sm:text-[26px] font-bold tracking-tight tabular-nums leading-none',
+                'mt-1.5 font-display text-lg sm:text-[24px] font-bold tracking-tight tabular-nums leading-none',
                 palette.value
               )}
             >
@@ -157,18 +157,18 @@ export function StatCard({
             {Icon && (
               <span
                 className={cn(
-                  'inline-flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-xs transition-transform duration-200 group-hover:scale-105',
+                  'inline-flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl text-white shadow-xs transition-transform duration-200 group-hover:scale-105',
                   palette.iconBg
                 )}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               </span>
             )}
           </div>
         </div>
 
         {(subtext || trend) && (
-          <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[#64748B]">
+          <div className="mt-2 sm:mt-3 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#64748B]">
             <div className="flex items-center gap-1.5 min-w-0">
               {trend && <span className="font-semibold text-[#0F172A] tabular-nums">{trend}</span>}
               {trend && subtext && <span aria-hidden="true">·</span>}

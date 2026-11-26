@@ -337,9 +337,9 @@ export function AcademyDashboard() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Modern Growmore Gradient Welcome Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1E1B4B] via-[#312E81] to-[#4F46E5] p-5 sm:p-6 text-white shadow-md">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1E1B4B] via-[#312E81] to-[#4F46E5] p-4 sm:p-6 text-white shadow-md">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-white/10 blur-2xl"
@@ -349,18 +349,18 @@ export function AcademyDashboard() {
           className="pointer-events-none absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-[#10B981]/15 blur-2xl"
         />
 
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-4 sm:items-center">
+        <div className="relative flex flex-col gap-3.5 sm:gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3 sm:gap-4 sm:items-center">
             <AcademyLogoMark
               logoUrl={settings.logoUrl}
               academyName={settings.academyName?.trim() || 'Growmore Academy'}
-              className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl p-1.5 shadow-md ring-1 ring-white/25"
-              imgClassName="rounded-xl"
-              fallbackClassName="rounded-xl"
+              className="h-12 w-12 sm:h-16 sm:w-16 rounded-xl sm:rounded-2xl p-1 sm:p-1.5 shadow-md ring-1 ring-white/25"
+              imgClassName="rounded-lg sm:rounded-xl"
+              fallbackClassName="rounded-lg sm:rounded-xl"
             />
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center rounded-md bg-[#161345]/85 px-2.5 py-0.5 font-semibold text-white">
+            <div className="min-w-0 space-y-1 sm:space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+                <span className="inline-flex items-center rounded-md bg-[#161345]/85 px-2 py-0.5 font-semibold text-white">
                   {settings.academyName?.trim() || 'Growmore Academy'}
                 </span>
                 <span className="font-medium text-[#BAE6FD]">{campusLabel}</span>
@@ -368,7 +368,7 @@ export function AcademyDashboard() {
                   <span className="text-white/75">· Session {currentYear.name}</span>
                 )}
               </div>
-              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
+              <h1 className="font-display text-xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
                 Dashboard
               </h1>
               <p className="max-w-2xl text-xs sm:text-sm text-[#E0E7FF] leading-relaxed">
@@ -379,21 +379,21 @@ export function AcademyDashboard() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => navigate('/attendance')}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs transition-all hover:bg-white/25 active:scale-[0.98] cursor-pointer"
+              className="inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-white/25 bg-white/15 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs transition-all hover:bg-white/25 active:scale-[0.98] cursor-pointer"
             >
-              <CheckSquare className="h-4 w-4" />
-              <span>Take Attendance</span>
+              <CheckSquare className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <span>Attendance</span>
             </button>
             <button
               type="button"
               onClick={() => openAddStudentModal()}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-xs sm:text-sm font-semibold text-[#1E1B4B] shadow-sm transition-all hover:bg-[#F4F7FB] active:scale-[0.98] cursor-pointer"
+              className="inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-white px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#1E1B4B] shadow-sm transition-all hover:bg-[#F4F7FB] active:scale-[0.98] cursor-pointer"
             >
-              <UserPlus className="h-4 w-4 text-[#4F46E5]" />
+              <UserPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#4F46E5]" />
               <span>Add Student</span>
             </button>
           </div>
@@ -413,7 +413,7 @@ export function AcademyDashboard() {
             </h2>
           </div>
 
-          <div className="w-48">
+          <div className="w-40 sm:w-48">
             <Select
               aria-label="Filter by Class"
               value={classFilter}
@@ -429,8 +429,8 @@ export function AcademyDashboard() {
           </div>
         </div>
 
-        {/* 9 Colorful Clickable KPI Cards (Clean 3-Column Reference Grid) */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* 9 Colorful Clickable KPI Cards (2-col slim on mobile, 3-col on desktop) */}
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
           <StatCard
             label="Total Students"
             value={scopedStudents.length}
@@ -501,13 +501,14 @@ export function AcademyDashboard() {
             subtext={`Collected on ${formatDate(todayIso)}`}
             icon={Coins}
             tone="pink"
+            className="col-span-2 lg:col-span-1"
             onClick={() => navigate('/cash-desk')}
           />
         </div>
       </div>
 
       {/* Reference-Style Quick Actions Strip */}
-      <div className="space-y-3">
+      <div className="space-y-2.5 sm:space-y-3">
         <div className="flex items-center gap-2">
           <Zap className="h-4 w-4 text-[#4F46E5]" />
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
@@ -515,7 +516,7 @@ export function AcademyDashboard() {
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 xl:grid-cols-6">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
@@ -523,18 +524,18 @@ export function AcademyDashboard() {
                 key={action.label}
                 type="button"
                 onClick={action.onClick}
-                className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 text-left shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#4F46E5]/45 hover:shadow-md cursor-pointer"
+                className="group flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-2.5 sm:p-3.5 text-left shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#4F46E5]/45 hover:shadow-md cursor-pointer"
               >
                 <span
-                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs transition-transform duration-150 group-hover:scale-105 ${action.iconBg}`}
+                  className={`inline-flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg sm:rounded-xl text-white shadow-xs transition-transform duration-150 group-hover:scale-105 ${action.iconBg}`}
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <div className="truncate text-xs sm:text-sm font-bold text-[#1E1B4B]">
                     {action.label}
                   </div>
-                  <div className="truncate text-[11px] text-[#64748B]">{action.subtitle}</div>
+                  <div className="truncate text-[10px] sm:text-[11px] text-[#64748B]">{action.subtitle}</div>
                 </div>
               </button>
             );
@@ -550,12 +551,12 @@ export function AcademyDashboard() {
           className="lg:col-span-2"
         >
           {feeCollectionTrend.length === 0 ? (
-            <div className="flex h-72 flex-col items-center justify-center text-center text-xs text-[#64748B]">
+            <div className="flex h-56 sm:h-72 flex-col items-center justify-center text-center text-xs text-[#64748B]">
               <p className="font-medium text-[#1E1B4B]">No fee ledger records yet</p>
               <p className="mt-1">Add students or collect fees to see live monthly collection charts.</p>
             </div>
           ) : (
-            <div className="h-72 w-full">
+            <div className="h-56 sm:h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={feeCollectionTrend}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />

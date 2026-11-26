@@ -321,7 +321,7 @@ export function FinanceDashboardPage() {
       />
 
       {/* Primary Colorful KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 xl:grid-cols-7">
         <StatCard
           label="Monthly Expected"
           value={formatCurrency(finance.expectedMonthlyIncome, settings.currencySymbol)}
@@ -371,6 +371,7 @@ export function FinanceDashboardPage() {
           subtext="Zero payment so far"
           icon={AlertTriangle}
           tone="pink"
+          className="col-span-2 sm:col-span-1"
           onClick={() => setStatusFilter('Unpaid')}
         />
       </div>

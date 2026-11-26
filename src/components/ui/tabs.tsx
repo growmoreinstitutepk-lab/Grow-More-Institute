@@ -50,7 +50,7 @@ export function TabsList({
     <div
       role="tablist"
       className={cn(
-        'inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F3F6FC] p-1',
+        'inline-flex max-w-full overflow-x-auto flex-nowrap sm:flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F3F6FC] p-1',
         className
       )}
     >

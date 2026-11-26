@@ -54,19 +54,34 @@ import type {
   Subject,
 } from '@/types/erp';
 
-export const BOOTSTRAP_OWNER_EMAIL = 'growmoreinstitute.pk@gmail.com';
+export const SUPER_ADMIN_EMAIL = 'growmoreinstitute.pk@gmail.com';
+export const BOOTSTRAP_OWNER_EMAIL = SUPER_ADMIN_EMAIL;
+export const DESIGNATED_TEACHER_EMAIL = 'arslanjatt0225@gmail.com';
 
 export interface FirestoreUserRecord {
   uid: string;
   email: string;
   name: string;
-  role: 'academy_owner' | 'teacher';
+  role: 'super_admin' | 'academy_owner' | 'teacher';
   status: 'active' | 'inactive';
   campusId: string;
   linkedTeacherId?: string;
   assignedClassIds?: string[];
   assignedSectionIds?: string[];
   inviteId?: string;
+}
+
+export function isSuperAdminEmail(email?: string | null): boolean {
+  return (email ?? '').trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+}
+
+export function isSuperAdminRecord(userRecord?: FirestoreUserRecord | null): boolean {
+  return Boolean(
+    userRecord &&
+      userRecord.status === 'active' &&
+      isSuperAdminEmail(userRecord.email) &&
+      (userRecord.role === 'super_admin' || userRecord.role === 'academy_owner')
+  );
 }
 
 export interface SettingsDocument extends AcademySettings {
@@ -130,125 +145,187 @@ export async function resolveOrBootstrapUser(
   fbUser: User
 ): Promise<{ session: AuthSession; userRecord: FirestoreUserRecord } | null> {
   const email = (fbUser.email ?? '').trim().toLowerCase();
+  const isOwnerEmail = isSuperAdminEmail(email);
+  const isDesignatedTeacher = email === DESIGNATED_TEACHER_EMAIL;
   const userRef = doc(db, 'users', fbUser.uid);
   const adminRef = doc(db, 'admins', fbUser.uid);
 
   let userSnap;
-  let adminSnap;
   try {
-    [userSnap, adminSnap] = await Promise.all([getDoc(userRef), getDoc(adminRef)]);
+    userSnap = await getDoc(userRef);
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `users/${fbUser.uid}`);
   }
 
-  // 1. Bootstrap primary academy owner if signing in with verified owner email
-  if (!userSnap.exists() && email === BOOTSTRAP_OWNER_EMAIL && fbUser.emailVerified) {
-    const ownerName = fbUser.displayName?.trim() || 'Academy Owner';
-    const newOwner: FirestoreUserRecord = {
-      uid: fbUser.uid,
-      email,
-      name: ownerName,
-      role: 'academy_owner',
-      status: 'active',
-      campusId: 'all',
-    };
-    try {
-      await setDoc(adminRef, {
+  // 1. Strictly enforce single Super Admin account: growmoreinstitute.pk@gmail.com
+  if (isOwnerEmail) {
+    if (!fbUser.emailVerified) {
+      throw new Error('EMAIL_NOT_VERIFIED');
+    }
+
+    const ownerName = fbUser.displayName?.trim() || 'Super Admin';
+    if (!userSnap.exists()) {
+      const newSuperAdmin: FirestoreUserRecord = {
         uid: fbUser.uid,
         email,
         name: ownerName,
-        createdAt: serverTimestamp(),
-      });
-      await setDoc(userRef, {
-        ...newOwner,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      userSnap = await getDoc(userRef);
-      adminSnap = await getDoc(adminRef);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `users/${fbUser.uid}`);
-    }
-  }
-
-  // 2. If user doc still missing, check if teacher has an active invite
-  if (!userSnap.exists() && email && fbUser.emailVerified) {
-    const inviteId = emailToInviteId(email);
-    const inviteRef = doc(db, 'teacherInvites', inviteId);
-    try {
-      const inviteSnap = await getDoc(inviteRef);
-      if (inviteSnap.exists()) {
-        const inv = inviteSnap.data() as {
-          email: string;
-          name?: string;
-          teacherId: string;
-          campusId: string;
-          status: 'active' | 'inactive';
-          assignedClassIds: string[];
-          assignedSectionIds?: string[];
-        };
-        if (inv.status === 'active') {
-          const teacherUser: FirestoreUserRecord = {
+        role: 'super_admin',
+        status: 'active',
+        campusId: 'all',
+      };
+      try {
+        await setDoc(
+          adminRef,
+          {
             uid: fbUser.uid,
             email,
-            name: inv.name || fbUser.displayName || 'Teacher',
-            role: 'teacher',
-            status: 'active',
-            campusId: inv.campusId || 'camp_main',
-            linkedTeacherId: inv.teacherId,
-            assignedClassIds: inv.assignedClassIds ?? [],
-            assignedSectionIds: inv.assignedSectionIds ?? [],
-            inviteId,
+            name: ownerName,
+            createdAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        await setDoc(userRef, {
+          ...newSuperAdmin,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        userSnap = await getDoc(userRef);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `users/${fbUser.uid}`);
+      }
+    } else {
+      const existingData = userSnap.data() as FirestoreUserRecord;
+      if (existingData.status !== 'active') {
+        throw new Error('ACCOUNT_INACTIVE');
+      }
+      if (existingData.role !== 'super_admin') {
+        try {
+          await setDoc(
+            adminRef,
+            {
+              uid: fbUser.uid,
+              email,
+              name: existingData.name || ownerName,
+              createdAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+          await updateDoc(userRef, {
+            role: 'super_admin',
+            updatedAt: serverTimestamp(),
+          });
+          userSnap = await getDoc(userRef);
+        } catch {
+          // Keep proceeding safely with in-memory super_admin elevation for verified owner
+        }
+      }
+    }
+  } else {
+    // 2. Non-Super-Admin accounts: check active invite or designated teacher email
+    if (!userSnap.exists() && email) {
+      if (!fbUser.emailVerified) {
+        if (isDesignatedTeacher) {
+          throw new Error('EMAIL_NOT_VERIFIED');
+        }
+        return null;
+      }
+
+      const inviteId = emailToInviteId(email);
+      const inviteRef = doc(db, 'teacherInvites', inviteId);
+      let resolvedFromInvite = false;
+
+      try {
+        const inviteSnap = await getDoc(inviteRef);
+        if (inviteSnap.exists()) {
+          const inv = inviteSnap.data() as {
+            email: string;
+            name?: string;
+            teacherId: string;
+            campusId: string;
+            status: 'active' | 'inactive';
+            assignedClassIds: string[];
+            assignedSectionIds?: string[];
           };
+          if (inv.status === 'active') {
+            const teacherUser: FirestoreUserRecord = {
+              uid: fbUser.uid,
+              email,
+              name: inv.name || fbUser.displayName || 'Teacher',
+              role: 'teacher',
+              status: 'active',
+              campusId: inv.campusId || 'camp_main',
+              linkedTeacherId: inv.teacherId,
+              assignedClassIds: inv.assignedClassIds ?? [],
+              assignedSectionIds: inv.assignedSectionIds ?? [],
+              inviteId,
+            };
+            await setDoc(userRef, {
+              ...sanitizeForFirestore(teacherUser),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            userSnap = await getDoc(userRef);
+            resolvedFromInvite = true;
+          }
+        }
+      } catch (error) {
+        console.warn('Teacher invite check did not resolve:', error);
+      }
+
+      // Designated Teacher bootstrap (arslanjatt0225@gmail.com) if no invite doc exists yet
+      if (!resolvedFromInvite && isDesignatedTeacher) {
+        const designatedTeacher: FirestoreUserRecord = {
+          uid: fbUser.uid,
+          email,
+          name: fbUser.displayName?.trim() || 'Teacher',
+          role: 'teacher',
+          status: 'active',
+          campusId: 'camp_main',
+          assignedClassIds: [],
+          assignedSectionIds: [],
+        };
+        try {
           await setDoc(userRef, {
-            ...sanitizeForFirestore(teacherUser),
+            ...sanitizeForFirestore(designatedTeacher),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
           userSnap = await getDoc(userRef);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.CREATE, `users/${fbUser.uid}`);
         }
       }
-    } catch (error) {
-      // Permission denied if invite doesn't exist or unverified; fall through to null
-      console.warn('Teacher invite check did not resolve:', error);
     }
   }
 
   if (!userSnap.exists()) {
-    // If admin entry exists directly without user doc, synthesize admin session
-    if (adminSnap.exists()) {
-      const adminData = adminSnap.data() as { email?: string; name?: string };
-      const synthesized: FirestoreUserRecord = {
-        uid: fbUser.uid,
-        email: adminData.email ?? email,
-        name: adminData.name ?? fbUser.displayName ?? 'Super Admin',
-        role: 'academy_owner',
-        status: 'active',
-        campusId: 'all',
-      };
-      return {
-        userRecord: synthesized,
-        session: {
-          userId: fbUser.uid,
-          name: synthesized.name,
-          email: synthesized.email,
-          role: 'academy_owner',
-          avatarUrl: fbUser.photoURL || ASSETS.principalAvatar,
-          academyId: 'acad_almiftah',
-          campusId: 'all',
-        },
-      };
-    }
     return null;
   }
 
-  const data = userSnap.data() as FirestoreUserRecord;
-  if (data.status !== 'active') {
+  const rawData = userSnap.data() as FirestoreUserRecord;
+  if (rawData.status !== 'active') {
     throw new Error('ACCOUNT_INACTIVE');
   }
 
-  // Ensure initial settings & public branding documents exist when an admin logs in
-  if (data.role === 'academy_owner') {
+  // Never allow any non-owner email to receive Super Admin privileges
+  let resolvedRole: FirestoreUserRecord['role'] = isOwnerEmail
+    ? 'super_admin'
+    : 'teacher';
+  if (!isOwnerEmail && rawData.role !== 'teacher') {
+    if (!isDesignatedTeacher && !rawData.linkedTeacherId && !rawData.inviteId) {
+      return null;
+    }
+    resolvedRole = 'teacher';
+  }
+
+  const data: FirestoreUserRecord = {
+    ...rawData,
+    email: rawData.email || email,
+    role: resolvedRole,
+  };
+
+  // Ensure initial settings & public branding documents exist when Super Admin logs in
+  if (isSuperAdminRecord(data)) {
     const settingsRef = doc(db, 'settings', 'academy');
     const brandingRef = doc(db, 'branding', 'public');
     try {
@@ -286,14 +363,17 @@ export async function resolveOrBootstrapUser(
     }
   }
 
+  const isAdminSession = isSuperAdminRecord(data);
   const session: AuthSession = {
     userId: fbUser.uid,
     name: data.name || fbUser.displayName || email,
     email: data.email || email,
-    role: data.role,
-    avatarUrl: fbUser.photoURL || (data.role === 'academy_owner' ? ASSETS.principalAvatar : ASSETS.teacherFemaleAvatar),
+    role: isAdminSession ? 'super_admin' : 'teacher',
+    avatarUrl:
+      fbUser.photoURL ||
+      (isAdminSession ? ASSETS.principalAvatar : ASSETS.teacherFemaleAvatar),
     academyId: 'acad_almiftah',
-    campusId: data.campusId || (data.role === 'academy_owner' ? 'all' : 'camp_main'),
+    campusId: data.campusId || (isAdminSession ? 'all' : 'camp_main'),
     linkedTeacherId: data.linkedTeacherId,
   };
 
@@ -362,7 +442,7 @@ export function subscribeErpCollections(
     )
   );
 
-  if (userRecord.role === 'academy_owner') {
+  if (isSuperAdminRecord(userRecord)) {
     unsubs.push(
       onSnapshot(
         collection(db, 'students'),
@@ -414,6 +494,14 @@ export function subscribeErpCollections(
           doc(db, 'teachers', userRecord.linkedTeacherId),
           (snap) => handlers.onTeachers(snap.exists() ? [snap.data() as StaffMember] : []),
           (error) => handleFirestoreError(error, OperationType.GET, `teachers/${userRecord.linkedTeacherId}`)
+        )
+      );
+    } else if (userRecord.email) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'teachers'), where('email', '==', userRecord.email.toLowerCase())),
+          (snap) => handlers.onTeachers(snap.docs.map((d) => d.data() as StaffMember)),
+          (error) => handleFirestoreError(error, OperationType.LIST, 'teachers')
         )
       );
     } else {
@@ -689,8 +777,12 @@ export async function saveTeacherAndInviteToFirestore(params: {
   isNew: boolean;
   initialPassword?: string;
 }): Promise<{ authCreated: boolean; authNote?: string }> {
-  const cleanTeacher = sanitizeForFirestore(params.teacher);
-  const inviteId = emailToInviteId(cleanTeacher.email);
+  const normalizedEmail = params.teacher.email.trim().toLowerCase();
+  if (isSuperAdminEmail(normalizedEmail)) {
+    throw new Error('The Super Admin email cannot be added as a Teacher account.');
+  }
+  const cleanTeacher = sanitizeForFirestore({ ...params.teacher, email: normalizedEmail });
+  const inviteId = emailToInviteId(normalizedEmail);
   let authCreated = false;
   let authNote: string | undefined;
 
@@ -704,7 +796,7 @@ export async function saveTeacherAndInviteToFirestore(params: {
       const secondaryAuth = getAuth(secondaryApp);
       const cred = await createUserWithEmailAndPassword(
         secondaryAuth,
-        cleanTeacher.email.trim(),
+        normalizedEmail,
         params.initialPassword
       );
       provisionedUid = cred.user.uid;
@@ -728,6 +820,10 @@ export async function saveTeacherAndInviteToFirestore(params: {
   }
 
   try {
+    const existingByEmailSnap = !provisionedUid
+      ? await getDocs(query(collection(db, 'users'), where('email', '==', normalizedEmail)))
+      : null;
+
     const batch = writeBatch(db);
     batch.set(
       doc(db, 'teachers', cleanTeacher.id),
@@ -742,7 +838,7 @@ export async function saveTeacherAndInviteToFirestore(params: {
       doc(db, 'teacherInvites', inviteId),
       {
         id: inviteId,
-        email: cleanTeacher.email.trim().toLowerCase(),
+        email: normalizedEmail,
         name: `${cleanTeacher.firstName} ${cleanTeacher.lastName}`.trim(),
         teacherId: cleanTeacher.id,
         campusId: cleanTeacher.campusId,
@@ -758,7 +854,7 @@ export async function saveTeacherAndInviteToFirestore(params: {
         doc(db, 'users', provisionedUid),
         {
           uid: provisionedUid,
-          email: cleanTeacher.email.trim().toLowerCase(),
+          email: normalizedEmail,
           name: `${cleanTeacher.firstName} ${cleanTeacher.lastName}`.trim(),
           role: 'teacher',
           status: cleanTeacher.status === 'active' ? 'active' : 'inactive',
@@ -771,6 +867,23 @@ export async function saveTeacherAndInviteToFirestore(params: {
         },
         { merge: true }
       );
+    } else if (existingByEmailSnap && !existingByEmailSnap.empty) {
+      for (const userDocSnap of existingByEmailSnap.docs) {
+        batch.set(
+          userDocSnap.ref,
+          {
+            name: `${cleanTeacher.firstName} ${cleanTeacher.lastName}`.trim(),
+            role: 'teacher',
+            status: cleanTeacher.status === 'active' ? 'active' : 'inactive',
+            campusId: cleanTeacher.campusId,
+            linkedTeacherId: cleanTeacher.id,
+            assignedClassIds: cleanTeacher.assignedClassIds,
+            assignedSectionIds: cleanTeacher.assignedSectionIds ?? [],
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
     }
     await batch.commit();
   } catch (error) {
@@ -781,16 +894,26 @@ export async function saveTeacherAndInviteToFirestore(params: {
 }
 
 export async function syncTeacherStatusAndInviteInFirestore(teacher: StaffMember): Promise<void> {
-  const inviteId = emailToInviteId(teacher.email);
+  const normalizedEmail = teacher.email.trim().toLowerCase();
+  const inviteId = emailToInviteId(normalizedEmail);
   try {
-    const linkedUsersSnap = await getDocs(
-      query(collection(db, 'users'), where('linkedTeacherId', '==', teacher.id))
-    );
+    const [linkedByIdSnap, linkedByEmailSnap] = await Promise.all([
+      getDocs(query(collection(db, 'users'), where('linkedTeacherId', '==', teacher.id))),
+      getDocs(query(collection(db, 'users'), where('email', '==', normalizedEmail))),
+    ]);
+
+    const userRefsMap = new Map<string, (typeof linkedByIdSnap.docs)[number]>();
+    for (const docSnap of [...linkedByIdSnap.docs, ...linkedByEmailSnap.docs]) {
+      if (!isSuperAdminEmail((docSnap.data() as { email?: string })?.email)) {
+        userRefsMap.set(docSnap.id, docSnap);
+      }
+    }
+
     const batch = writeBatch(db);
     batch.set(
       doc(db, 'teachers', teacher.id),
       {
-        ...sanitizeForFirestore(teacher),
+        ...sanitizeForFirestore({ ...teacher, email: normalizedEmail }),
         updatedAt: serverTimestamp(),
       },
       { merge: true }
@@ -799,7 +922,7 @@ export async function syncTeacherStatusAndInviteInFirestore(teacher: StaffMember
       doc(db, 'teacherInvites', inviteId),
       {
         id: inviteId,
-        email: teacher.email.trim().toLowerCase(),
+        email: normalizedEmail,
         name: `${teacher.firstName} ${teacher.lastName}`.trim(),
         teacherId: teacher.id,
         campusId: teacher.campusId,
@@ -810,11 +933,13 @@ export async function syncTeacherStatusAndInviteInFirestore(teacher: StaffMember
       },
       { merge: true }
     );
-    for (const userDocSnap of linkedUsersSnap.docs) {
+    for (const userDocSnap of userRefsMap.values()) {
       batch.set(
         userDocSnap.ref,
         {
           name: `${teacher.firstName} ${teacher.lastName}`.trim(),
+          role: 'teacher',
+          linkedTeacherId: teacher.id,
           campusId: teacher.campusId,
           status: teacher.status === 'active' ? 'active' : 'inactive',
           assignedClassIds: teacher.assignedClassIds,

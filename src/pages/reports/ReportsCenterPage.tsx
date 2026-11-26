@@ -350,7 +350,7 @@ export function ReportsCenterPage() {
       />
 
       {/* 4 Essential Report Category Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 no-print">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 no-print">
         {REPORT_GROUPS.map((item) => {
           const Icon = item.icon;
           const active = group === item.id;

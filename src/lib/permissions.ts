@@ -22,7 +22,7 @@ export interface RoleMeta {
   allowedModules: ErpModule[];
 }
 
-export const PRIMARY_ROLES: UserRole[] = ['academy_owner', 'teacher'];
+export const PRIMARY_ROLES: UserRole[] = ['super_admin', 'teacher'];
 
 const ADMIN_MODULES: ErpModule[] = [
   'dashboard',
@@ -49,6 +49,13 @@ const TEACHER_BASE_MODULES: ErpModule[] = [
 ];
 
 export const ROLE_DEFINITIONS: Record<UserRole, RoleMeta> = {
+  super_admin: {
+    id: 'super_admin',
+    label: 'Super Admin',
+    description: 'Full academy control across students, attendance, fees, complaints, teachers, reports, and settings',
+    defaultRoute: '/dashboard',
+    allowedModules: ADMIN_MODULES,
+  },
   academy_owner: {
     id: 'academy_owner',
     label: 'Super Admin',
@@ -63,27 +70,20 @@ export const ROLE_DEFINITIONS: Record<UserRole, RoleMeta> = {
     defaultRoute: '/teacher-portal',
     allowedModules: TEACHER_BASE_MODULES,
   },
-  // Compatibility aliases kept for safe session hydration
-  super_admin: {
-    id: 'super_admin',
-    label: 'Super Admin',
-    description: 'Full academy administrator workspace',
-    defaultRoute: '/dashboard',
-    allowedModules: ADMIN_MODULES,
-  },
+  // Compatibility aliases kept for safe session hydration (strictly non-admin)
   campus_admin: {
     id: 'campus_admin',
-    label: 'Super Admin',
-    description: 'Academy administrator workspace',
-    defaultRoute: '/dashboard',
-    allowedModules: ADMIN_MODULES,
+    label: 'Teacher',
+    description: 'Teacher workspace',
+    defaultRoute: '/teacher-portal',
+    allowedModules: TEACHER_BASE_MODULES,
   },
   accountant: {
     id: 'accountant',
-    label: 'Super Admin',
-    description: 'Academy fee management workspace',
-    defaultRoute: '/finance',
-    allowedModules: ADMIN_MODULES,
+    label: 'Teacher',
+    description: 'Teacher workspace',
+    defaultRoute: '/teacher-portal',
+    allowedModules: TEACHER_BASE_MODULES,
   },
   student: {
     id: 'student',
@@ -109,7 +109,7 @@ export const ROLE_DEFINITIONS: Record<UserRole, RoleMeta> = {
 };
 
 export function isAdminRole(role: UserRole): boolean {
-  return role === 'academy_owner' || role === 'super_admin' || role === 'campus_admin' || role === 'accountant';
+  return role === 'super_admin' || role === 'academy_owner';
 }
 
 export function canAccessModule(

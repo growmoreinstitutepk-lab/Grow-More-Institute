@@ -432,13 +432,13 @@ export function StudentsDirectoryPage() {
       />
 
       {/* Shared Search + Filter + Sort Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs no-print">
-        <div className="relative flex-1 min-w-[200px]">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-3.5 shadow-xs no-print">
+        <div className="relative col-span-2 sm:flex-1 sm:min-w-[200px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, roll #, admission #, father name, or phone..."
+            placeholder="Search name, roll #, admission #, phone..."
             className="pl-9"
           />
         </div>
@@ -531,12 +531,12 @@ export function StudentsDirectoryPage() {
             No students match the selected search or filter criteria.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {enrichedStudents.map(({ student: s, className, sectionName, summary, attRate, monthlyFee }) => (
               <div
                 key={s.id}
                 onClick={() => navigate(`/students/${s.id}`)}
-                className="group flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-[#2563EB]/50 hover:shadow-md cursor-pointer"
+                className="group flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-[#2563EB]/50 hover:shadow-md cursor-pointer"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">

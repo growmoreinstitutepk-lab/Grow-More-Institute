@@ -34,6 +34,7 @@ import {
   ROLE_DEFINITIONS,
   type ErpModule,
 } from '@/lib/permissions';
+import { isSuperAdminRecord } from '@/services/firestoreErp';
 import type { UserRole } from '@/types/erp';
 import { cn } from '@/lib/utils';
 import { getFormattedToday } from '@/lib/dateUtils';
@@ -106,7 +107,7 @@ export function AppShell() {
   const openAddStudentModal = useErpStore((s) => s.openAddStudentModal);
 
   const adminMode = isAdminRole(session.role);
-  const canSwitchWorkspace = userRecord?.role === 'academy_owner';
+  const canSwitchWorkspace = isSuperAdminRecord(userRecord);
   const teacherRecord = staff.find((s) => s.id === session.linkedTeacherId);
 
   const visibleNav = React.useMemo(() => {
@@ -207,7 +208,7 @@ export function AppShell() {
   }, [location.pathname, location.search]);
 
   const academyName = settings.academyName?.trim() || 'Growmore Academy';
-  const normalizedRole: UserRole = adminMode ? 'academy_owner' : 'teacher';
+  const normalizedRole: UserRole = adminMode ? 'super_admin' : 'teacher';
 
   const activeCampusLabel =
     selectedCampusId === 'all'
@@ -233,23 +234,24 @@ export function AppShell() {
       ? 'bg-[#7C3AED] text-white shadow-[0_6px_18px_rgba(124,58,237,0.35)]'
       : 'bg-gradient-to-r from-[#4F46E5] to-[#6366F1] text-white shadow-[0_6px_18px_rgba(79,70,229,0.38)]';
 
-  const renderNavLink = (item: NavItem) => {
+  const renderNavLink = (item: NavItem, isDrawer = false) => {
     const Icon = item.icon;
+    const compactIconsOnly = collapsed && !isDrawer;
     const isAddStudent = item.to.includes('action=add');
     if (isAddStudent) {
       return (
         <button
           key={item.to}
           type="button"
-          title={collapsed ? item.label : undefined}
+          title={compactIconsOnly ? item.label : undefined}
           onClick={() => {
             setMobileOpen(false);
             openAddStudentModal();
           }}
-          className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-[#D6D4F5]/85 transition-all duration-150 hover:bg-white/10 hover:text-white whitespace-nowrap cursor-pointer"
+          className="group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-[#D6D4F5]/85 transition-all duration-150 hover:bg-white/10 hover:text-white whitespace-nowrap cursor-pointer"
         >
           <Icon className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105" aria-hidden="true" />
-          {!collapsed && <span className="truncate">{item.label}</span>}
+          {!compactIconsOnly && <span className="truncate">{item.label}</span>}
         </button>
       );
     }
@@ -266,10 +268,10 @@ export function AppShell() {
       <NavLink
         key={item.to}
         to={item.to}
-        title={collapsed ? item.label : undefined}
+        title={compactIconsOnly ? item.label : undefined}
         className={() =>
           cn(
-            'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-150 whitespace-nowrap',
+            'group flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-all duration-150 whitespace-nowrap',
             activeCheck
               ? activePillClass
               : 'text-[#D6D4F5]/85 hover:bg-white/10 hover:text-white'
@@ -283,8 +285,8 @@ export function AppShell() {
           )}
           aria-hidden="true"
         />
-        {!collapsed && <span className="truncate">{item.label}</span>}
-        {!collapsed && item.module === 'complaints' && pendingComplaintsCount > 0 && (
+        {!compactIconsOnly && <span className="truncate">{item.label}</span>}
+        {!compactIconsOnly && item.module === 'complaints' && pendingComplaintsCount > 0 && (
           <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#F59E0B] px-1.5 text-[10px] font-bold text-[#25205B] tabular-nums">
             {pendingComplaintsCount}
           </span>
@@ -293,76 +295,164 @@ export function AppShell() {
     );
   };
 
-  const SidebarContent = (
-    <div className="flex h-full flex-col bg-gradient-to-b from-[#1E1B4B] via-[#191642] to-[#131036] text-white">
-      {/* Brand Header */}
-      <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <AcademyLogoMark
-            logoUrl={settings.logoUrl}
-            academyName={academyName}
-            className="h-9 w-9 rounded-xl p-0.5 shadow-sm ring-1 ring-white/20"
-            imgClassName="rounded-lg"
-            fallbackClassName="rounded-lg"
-          />
-          {!collapsed && (
-            <div className="min-w-0">
-              <div className="truncate font-display text-sm font-bold tracking-tight text-white">
-                {academyName}
-              </div>
-              <div className="truncate text-[11px] text-[#C7D2FE]">
-                {adminMode ? activeCampusLabel : 'Teacher Portal'}
-              </div>
-            </div>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => setCollapsed((c) => !c)}
-          className="hidden lg:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[#C4C2F0] hover:bg-white/15 hover:text-white transition-colors cursor-pointer shrink-0"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          className="lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#C4C2F0] hover:bg-white/10 hover:text-white cursor-pointer"
-          aria-label="Close navigation menu"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Navigation Links */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Primary Sidebar">
-        <div className="space-y-1">
-          {!collapsed && (
-            <div className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-[#A5A3D8]/75">
-              {adminMode ? 'Academic Management' : 'Class Workspace'}
-            </div>
-          )}
-          {mainNavItems.map(renderNavLink)}
-        </div>
-
-        {operationsNavItems.length > 0 && (
-          <div className="space-y-1">
-            {!collapsed && (
-              <div className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-[#A5A3D8]/75">
-                {adminMode ? 'Finance & Administration' : 'Fees & Profile'}
+  const renderSidebarContent = (isDrawer = false) => {
+    const compactIconsOnly = collapsed && !isDrawer;
+    return (
+      <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#1E1B4B] via-[#191642] to-[#131036] text-white">
+        {/* Anchored Brand Header */}
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AcademyLogoMark
+              logoUrl={settings.logoUrl}
+              academyName={academyName}
+              className="h-9 w-9 rounded-xl p-0.5 shadow-sm ring-1 ring-white/20"
+              imgClassName="rounded-lg"
+              fallbackClassName="rounded-lg"
+            />
+            {!compactIconsOnly && (
+              <div className="min-w-0">
+                <div className="truncate font-display text-sm font-bold tracking-tight text-white">
+                  {academyName}
+                </div>
+                <div className="truncate text-[11px] text-[#C7D2FE]">
+                  {adminMode ? activeCampusLabel : 'Teacher Portal'}
+                </div>
               </div>
             )}
-            {operationsNavItems.map(renderNavLink)}
           </div>
-        )}
-      </nav>
+          {!isDrawer && (
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              className="hidden lg:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[#C4C2F0] hover:bg-white/15 hover:text-white transition-colors cursor-pointer shrink-0"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            </button>
+          )}
+          {isDrawer && (
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              className="lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#C4C2F0] hover:bg-white/10 hover:text-white cursor-pointer"
+              aria-label="Close navigation menu"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
 
-      {/* Bottom User Profile & Sign Out */}
-      <div className="border-t border-white/10 bg-[#1B1746]/80 p-3 space-y-2.5">
-        {!collapsed ? (
-          <>
-            <div className="flex items-center gap-2.5 px-1">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#5B55F4] text-xs font-bold text-white ring-2 ring-white/15 overflow-hidden">
+        {/* Independently Scrollable Navigation Area */}
+        <nav
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2.5 py-3 space-y-4"
+          aria-label="Primary Sidebar"
+        >
+          <div className="space-y-1">
+            {!compactIconsOnly && (
+              <div className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-widest text-[#A5A3D8]/75">
+                {adminMode ? 'Academic Management' : 'Class Workspace'}
+              </div>
+            )}
+            {mainNavItems.map((item) => renderNavLink(item, isDrawer))}
+          </div>
+
+          {operationsNavItems.length > 0 && (
+            <div className="space-y-1">
+              {!compactIconsOnly && (
+                <div className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-widest text-[#A5A3D8]/75">
+                  {adminMode ? 'Finance & Administration' : 'Fees & Profile'}
+                </div>
+              )}
+              {operationsNavItems.map((item) => renderNavLink(item, isDrawer))}
+            </div>
+          )}
+
+          {/* Mobile Drawer Quick Context Controls */}
+          {isDrawer && (adminMode || canSwitchWorkspace) && (
+            <div className="space-y-2 border-t border-white/10 pt-3 px-1">
+              {adminMode && (
+                <div className="space-y-1">
+                  <label htmlFor="mobile-campus-filter" className="block text-[10px] font-semibold uppercase tracking-wider text-[#A5A3D8]">
+                    Active Campus
+                  </label>
+                  <select
+                    id="mobile-campus-filter"
+                    value={selectedCampusId}
+                    onChange={(e) => setSelectedCampusId(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-white/15 bg-white/10 px-2.5 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-[#6366F1]"
+                  >
+                    <option value="all" className="text-[#0F172A]">All Campuses ({students.length})</option>
+                    {campuses.map((c) => (
+                      <option key={c.id} value={c.id} className="text-[#0F172A]">
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {canSwitchWorkspace && (
+                <div className="space-y-1">
+                  <label htmlFor="mobile-role-switcher" className="block text-[10px] font-semibold uppercase tracking-wider text-[#A5A3D8]">
+                    Portal Workspace
+                  </label>
+                  <select
+                    id="mobile-role-switcher"
+                    value={normalizedRole}
+                    onChange={(e) => {
+                      handleRoleSwitch(e.target.value as UserRole);
+                      setMobileOpen(false);
+                    }}
+                    className="h-9 w-full rounded-xl border border-white/20 bg-white/10 px-2.5 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[#6366F1]"
+                  >
+                    {PRIMARY_ROLES.map((r) => (
+                      <option key={r} value={r} className="text-[#0F172A]">
+                        {ROLE_DEFINITIONS[r].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
+        </nav>
+
+        {/* Anchored Bottom User Profile & Sign Out */}
+        <div className="shrink-0 border-t border-white/10 bg-[#1B1746]/85 p-2.5 space-y-2">
+          {!compactIconsOnly ? (
+            <>
+              <div className="flex items-center gap-2.5 px-1">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B55F4] text-xs font-bold text-white ring-2 ring-white/15 overflow-hidden">
+                  {session.avatarUrl ? (
+                    <img
+                      src={session.avatarUrl}
+                      alt={session.name}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    getInitials(session.name)
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold text-white">{session.name}</div>
+                  <div className="truncate text-[11px] text-[#B8B5E8]">
+                    {adminMode ? 'Super Admin' : teacherRecord?.designation ?? 'Teacher'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/15 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#5B55F4] text-xs font-bold text-white ring-2 ring-white/15 overflow-hidden">
                 {session.avatarUrl ? (
                   <img
                     src={session.avatarUrl}
@@ -374,61 +464,32 @@ export function AppShell() {
                   getInitials(session.name)
                 )}
               </div>
-              <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-white">{session.name}</div>
-                <div className="truncate text-[11px] text-[#B8B5E8]">
-                  {adminMode ? 'Super Admin' : teacherRecord?.designation ?? 'Teacher'}
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                title="Sign Out"
+                aria-label="Sign Out"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-white/15 cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Sign Out</span>
-            </button>
-          </>
-        ) : (
-          <div className="flex flex-col items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#5B55F4] text-xs font-bold text-white ring-2 ring-white/15 overflow-hidden">
-              {session.avatarUrl ? (
-                <img
-                  src={session.avatarUrl}
-                  alt={session.name}
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                getInitials(session.name)
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign Out"
-              aria-label="Sign Out"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-[#F4F7FB] text-[#0F172A]">
-      {/* Desktop Sidebar */}
+    <div className="min-h-[100dvh] overflow-x-clip bg-[#F4F7FB] text-[#0F172A]">
+      {/* Fixed Desktop Sidebar — Never scrolls out of view */}
       <aside
         className={cn(
-          'hidden lg:block shrink-0 transition-[width] duration-200 ease-out no-print',
-          collapsed ? 'w-[76px]' : 'w-[252px]'
+          'hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 flex-col transition-[width] duration-200 ease-out no-print',
+          collapsed ? 'lg:w-[76px]' : 'lg:w-[244px]'
         )}
       >
-        <div className="sticky top-0 h-screen">{SidebarContent}</div>
+        {renderSidebarContent(false)}
       </aside>
 
       {/* Mobile Drawer Sidebar */}
@@ -438,20 +499,27 @@ export function AppShell() {
             className="fixed inset-0 bg-[#1E1B4B]/60 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 h-full w-[264px] shrink-0 shadow-2xl">{SidebarContent}</aside>
+          <aside className="relative z-10 h-[100dvh] w-[260px] max-w-[82vw] shrink-0 shadow-2xl">
+            {renderSidebarContent(true)}
+          </aside>
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">
-        {/* Top White Navigation Bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-xs px-4 lg:px-6 no-print">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+      {/* Main Content Area Offset by Fixed Sidebar on Desktop */}
+      <div
+        className={cn(
+          'flex min-w-0 min-h-[100dvh] flex-1 flex-col pb-16 lg:pb-0 transition-[padding] duration-200 ease-out',
+          collapsed ? 'lg:pl-[76px]' : 'lg:pl-[244px]'
+        )}
+      >
+        {/* Slim Sticky Top Navigation Bar */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 sm:gap-3 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-xs px-3 sm:px-4 lg:px-6 no-print">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             {/* Mobile drawer button */}
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F4F7FB] cursor-pointer shrink-0"
+              className="lg:hidden inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F4F7FB] cursor-pointer shrink-0"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
@@ -476,7 +544,7 @@ export function AppShell() {
 
             {/* Global Search */}
             <div ref={searchBoxRef} className="relative w-full max-w-xs sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+              <Search className="pointer-events-none absolute left-2.5 sm:left-3 top-1/2 h-3.5 w-3.5 sm:h-4 sm:w-4 -translate-y-1/2 text-[#64748B]" />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -486,14 +554,14 @@ export function AppShell() {
                   setSearchQuery(e.target.value);
                   setSearchOpen(true);
                 }}
-                placeholder="Search students, roll #, pages..."
-                className="h-9 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-12 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] transition-colors"
+                placeholder="Search students, roll #..."
+                className="h-8 sm:h-9 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-8 sm:pl-9 pr-3 sm:pr-12 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] transition-colors"
               />
               <kbd className="pointer-events-none hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 items-center rounded-md border border-[#E2E8F0] bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#64748B]">
                 ⌘K
               </kbd>
               {searchOpen && searchQuery.trim().length > 0 && (
-                <div className="absolute left-0 top-11 z-40 w-full min-w-[290px] rounded-2xl border border-[#E2E8F0] bg-white p-2 shadow-xl">
+                <div className="absolute left-0 top-10 sm:top-11 z-40 w-[calc(100vw-2rem)] max-w-sm sm:w-full sm:min-w-[290px] rounded-2xl border border-[#E2E8F0] bg-white p-2 shadow-xl">
                   {searchResults.pages.length === 0 &&
                   searchResults.students.length === 0 &&
                   searchResults.staff.length === 0 ? (
@@ -536,11 +604,11 @@ export function AppShell() {
                               }}
                               className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left hover:bg-[#F3F6FC] cursor-pointer"
                             >
-                              <span className="font-medium text-[#17233B]">
+                              <span className="font-medium text-[#17233B] truncate pr-2">
                                 {st.firstName} {st.lastName}
                               </span>
-                              <span className="font-mono text-[11px] text-[#64748B]">
-                                Roll #{st.rollNo} · {st.admissionNo}
+                              <span className="font-mono text-[11px] text-[#64748B] shrink-0">
+                                Roll #{st.rollNo}
                               </span>
                             </button>
                           ))}
@@ -560,10 +628,10 @@ export function AppShell() {
                               }}
                               className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left hover:bg-[#F3F6FC] cursor-pointer"
                             >
-                              <span className="font-medium text-[#17233B]">
+                              <span className="font-medium text-[#17233B] truncate pr-2">
                                 {t.firstName} {t.lastName}
                               </span>
-                              <span className="text-[11px] text-[#64748B]">{t.employeeNo}</span>
+                              <span className="text-[11px] text-[#64748B] shrink-0">{t.employeeNo}</span>
                             </button>
                           ))}
                         </div>
@@ -576,7 +644,7 @@ export function AppShell() {
           </div>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Dynamic Date Display */}
             <div className="hidden lg:inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs font-medium text-[#17233B] whitespace-nowrap">
               <Calendar className="h-3.5 w-3.5 text-[#5B55F4]" aria-hidden="true" />
@@ -599,16 +667,16 @@ export function AppShell() {
               </select>
             )}
 
-            {/* 2-Portal Switcher (Super Admin preview only) */}
+            {/* 2-Portal Switcher (Strictly Super Admin preview only) */}
             {canSwitchWorkspace && (
-              <div className="relative flex items-center">
-                <Shield className="pointer-events-none hidden sm:block absolute left-2.5 h-3.5 w-3.5 text-[#5B55F4]" aria-hidden="true" />
+              <div className="hidden sm:flex relative items-center">
+                <Shield className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#5B55F4]" aria-hidden="true" />
                 <select
                   id="role-switcher"
                   aria-label="Portal Switcher"
                   value={normalizedRole}
                   onChange={(e) => handleRoleSwitch(e.target.value as UserRole)}
-                  className="h-9 rounded-xl border border-[#5B55F4]/30 bg-[#F3F2FF] pl-3 sm:pl-7 pr-3 text-xs font-semibold text-[#25205B] focus:outline-none focus:ring-2 focus:ring-[#5B55F4] cursor-pointer"
+                  className="h-9 rounded-xl border border-[#5B55F4]/30 bg-[#F3F2FF] pl-7 pr-3 text-xs font-semibold text-[#25205B] focus:outline-none focus:ring-2 focus:ring-[#5B55F4] cursor-pointer"
                 >
                   {PRIMARY_ROLES.map((r) => (
                     <option key={r} value={r}>
@@ -626,7 +694,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => setNotifOpen((o) => !o)}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F7FB] transition-colors cursor-pointer"
+                className="relative inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F7FB] transition-colors cursor-pointer"
                 aria-label="Notifications"
               >
                 <Bell className="h-4 w-4" />
@@ -637,7 +705,7 @@ export function AppShell() {
                 )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 top-11 z-40 w-80 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-xl">
+                <div className="absolute right-0 top-10 sm:top-11 z-40 w-[calc(100vw-1.5rem)] max-w-xs sm:w-80 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-xl">
                   <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
                     <span className="font-display text-xs font-semibold text-[#25205B]">
                       Academy Alerts &amp; Notices
@@ -679,7 +747,7 @@ export function AppShell() {
               type="button"
               onClick={handleSignOut}
               title="Sign Out"
-              className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2.5 text-left hover:bg-[#F3F6FC] transition-colors cursor-pointer"
+              className="inline-flex h-8 sm:h-9 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-1.5 sm:px-2.5 text-left hover:bg-[#F3F6FC] transition-colors cursor-pointer"
             >
               <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#5B55F4] text-[10px] font-bold text-white overflow-hidden">
                 {session.avatarUrl ? (
@@ -706,7 +774,7 @@ export function AppShell() {
         </header>
 
         {/* Page Viewport */}
-        <main className="flex-1 px-4 py-5 lg:px-6 lg:py-6">
+        <main className="flex-1 px-3 py-3.5 sm:px-4 sm:py-5 lg:px-6 lg:py-6">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}
@@ -719,13 +787,13 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Compact Mobile Bottom Quick Bar */}
+      {/* Slim Mobile App Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Quick Navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 flex h-14 items-center justify-around border-t border-[#E2E8F0] bg-white px-2 lg:hidden no-print"
+        className="fixed bottom-0 left-0 right-0 z-30 grid h-14 grid-cols-5 items-center border-t border-[#E2E8F0] bg-white/95 backdrop-blur-xs px-1 lg:hidden no-print"
       >
         {[
-          { label: 'Dashboard', to: adminMode ? '/dashboard' : '/teacher-portal', icon: LayoutDashboard },
+          { label: 'Home', to: adminMode ? '/dashboard' : '/teacher-portal', icon: LayoutDashboard },
           { label: 'Students', to: '/students', icon: Users },
           { label: 'Attendance', to: '/attendance', icon: CheckSquare },
           { label: 'Fees', to: adminMode ? '/finance' : '/cash-desk', icon: Wallet },
@@ -738,8 +806,8 @@ export function AppShell() {
               type="button"
               onClick={() => navigate(item.to)}
               className={cn(
-                'flex flex-col items-center justify-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium cursor-pointer',
-                isAct ? 'text-[#4F46E5]' : 'text-[#64748B]'
+                'flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium cursor-pointer transition-colors',
+                isAct ? 'text-[#4F46E5] font-semibold' : 'text-[#64748B]'
               )}
             >
               <Icon className="h-4 w-4" />
@@ -747,6 +815,17 @@ export function AppShell() {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className={cn(
+            'flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium cursor-pointer transition-colors',
+            mobileOpen ? 'text-[#4F46E5] font-semibold' : 'text-[#64748B]'
+          )}
+        >
+          <Menu className="h-4 w-4" />
+          <span>Menu</span>
+        </button>
       </nav>
 
       {/* Global Centered Add/Edit Student Modal & Connectivity Banner */}

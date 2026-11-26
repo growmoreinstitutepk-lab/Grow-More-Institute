@@ -18,10 +18,15 @@ service cloud.firestore {
         && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
-    function isBootstrapOwner() {
+    // Strictly ONE Super Admin account is ever permitted
+    function isSuperAdmin() {
       return isSignedIn()
         && request.auth.token.email == 'growmoreinstitute.pk@gmail.com'
         && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSuperAdmin();
     }
 
     function hasUserDoc() {
@@ -37,14 +42,10 @@ service cloud.firestore {
       return hasUserDoc() && userDoc().status == 'active';
     }
 
-    function isAdmin() {
-      return isBootstrapOwner()
-        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)))
-        || (isActiveUser() && userDoc().role == 'academy_owner');
-    }
-
     function isActiveTeacher() {
-      return isActiveUser() && userDoc().role == 'teacher';
+      return isActiveUser()
+        && userDoc().role == 'teacher'
+        && !isSuperAdmin();
     }
 
     function teacherAssignedToClass(classId) {
@@ -161,16 +162,17 @@ service cloud.firestore {
     // Collections
     // ===============================================================
 
-    // Admins Registry
+    // Admins Registry (Locked exclusively to verified Super Admin email)
     match /admins/{uid} {
       allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
       allow create, update: if isValidId(uid)
-        && (isAdmin() || (isBootstrapOwner() && request.auth.uid == uid))
+        && isSuperAdmin()
+        && request.auth.uid == uid
         && request.resource.data.uid == uid
-        && isValidNonEmptyStr(request.resource.data.email, 160)
+        && request.resource.data.email == 'growmoreinstitute.pk@gmail.com'
         && isValidNonEmptyStr(request.resource.data.name, 120);
-      allow delete: if isAdmin() && request.auth.uid != uid;
+      allow delete: if false;
     }
 
     // Teacher Email Invites (for Google / first-time sign-in binding)
@@ -181,43 +183,79 @@ service cloud.firestore {
       allow create, update, delete: if isValidId(inviteId) && isAdmin();
     }
 
-    // User Accounts (Role & Scoped Class Assignments)
+    // User Accounts (Role & Scoped Class Assignments — no role escalation allowed)
     match /users/{uid} {
       allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
       allow create: if isValidId(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.status in ['active', 'inactive']
+        && !('password' in request.resource.data)
+        && !('loginPassword' in request.resource.data)
         && (
-          isAdmin()
-          || (isBootstrapOwner() && request.auth.uid == uid && request.resource.data.role == 'academy_owner')
+          (
+            isSuperAdmin()
+            && (
+              (
+                request.auth.uid == uid
+                && request.resource.data.role in ['super_admin', 'academy_owner']
+                && request.resource.data.email == 'growmoreinstitute.pk@gmail.com'
+              )
+              || (
+                request.resource.data.role == 'teacher'
+                && request.resource.data.email != 'growmoreinstitute.pk@gmail.com'
+              )
+            )
+          )
           || (
             isSignedIn()
             && request.auth.uid == uid
             && request.auth.token.email_verified == true
             && request.resource.data.role == 'teacher'
             && request.resource.data.status == 'active'
-            && ('inviteId' in request.resource.data)
-            && isValidId(request.resource.data.inviteId)
-            && exists(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId))
-            && get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.email == request.auth.token.email
-            && get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.status == 'active'
-            && request.resource.data.linkedTeacherId == get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.teacherId
-            && request.resource.data.assignedClassIds == get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.assignedClassIds
+            && request.resource.data.email == request.auth.token.email
+            && (
+              (
+                ('inviteId' in request.resource.data)
+                && isValidId(request.resource.data.inviteId)
+                && exists(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId))
+                && get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.email == request.auth.token.email
+                && get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.status == 'active'
+                && request.resource.data.linkedTeacherId == get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.teacherId
+                && request.resource.data.assignedClassIds == get(/databases/$(database)/documents/teacherInvites/$(request.resource.data.inviteId)).data.assignedClassIds
+              )
+              || (
+                request.auth.token.email == 'arslanjatt0225@gmail.com'
+                && !('inviteId' in request.resource.data)
+                && !('linkedTeacherId' in request.resource.data)
+                && (
+                  !('assignedClassIds' in request.resource.data)
+                  || (request.resource.data.assignedClassIds is list && request.resource.data.assignedClassIds.size() == 0)
+                )
+              )
+            )
           )
-        )
-        && request.resource.data.uid == uid
-        && request.resource.data.role in ['academy_owner', 'teacher']
-        && request.resource.data.status in ['active', 'inactive']
-        && !('password' in request.resource.data)
-        && !('loginPassword' in request.resource.data);
+        );
       allow update: if isValidId(uid)
-        && isAdmin()
+        && isSuperAdmin()
         && request.resource.data.uid == resource.data.uid
-        && request.resource.data.role in ['academy_owner', 'teacher']
         && request.resource.data.status in ['active', 'inactive']
         && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
         && !('password' in request.resource.data)
-        && !('loginPassword' in request.resource.data);
-      allow delete: if isAdmin() && request.auth.uid != uid;
+        && !('loginPassword' in request.resource.data)
+        && (
+          (
+            request.auth.uid == uid
+            && request.resource.data.role in ['super_admin', 'academy_owner']
+            && request.resource.data.email == 'growmoreinstitute.pk@gmail.com'
+          )
+          || (
+            request.auth.uid != uid
+            && request.resource.data.role == 'teacher'
+            && request.resource.data.email != 'growmoreinstitute.pk@gmail.com'
+          )
+        );
+      allow delete: if isSuperAdmin() && request.auth.uid != uid;
     }
 
     // Public Academy Branding (Non-PII: Name, Tagline, Logo, Accent for Login & Cross-Device Display)
@@ -289,8 +327,8 @@ service cloud.firestore {
         || (
           isActiveTeacher()
           && (
-            resource.data.id == userDoc().linkedTeacherId
-            || resource.data.email == request.auth.token.email
+            ('linkedTeacherId' in userDoc() && resource.data.id == userDoc().linkedTeacherId)
+            || (request.auth.token.email_verified == true && resource.data.email == request.auth.token.email)
           )
         );
       allow create: if isValidId(teacherId)

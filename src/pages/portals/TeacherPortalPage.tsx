@@ -155,26 +155,26 @@ export function TeacherPortalPage() {
   }[];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Modern Growmore Teacher Portal Welcome Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1E1B4B] via-[#312E81] to-[#4F46E5] p-5 sm:p-6 text-white shadow-md">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1E1B4B] via-[#312E81] to-[#4F46E5] p-4 sm:p-6 text-white shadow-md">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-white/10 blur-2xl"
         />
 
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-4 sm:items-center">
+        <div className="relative flex flex-col gap-3.5 sm:gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3 sm:gap-4 sm:items-center">
             <AcademyLogoMark
               logoUrl={settings.logoUrl}
               academyName={settings.academyName?.trim() || 'Growmore Academy'}
-              className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl p-1.5 shadow-md ring-1 ring-white/25"
-              imgClassName="rounded-xl"
-              fallbackClassName="rounded-xl"
+              className="h-12 w-12 sm:h-16 sm:w-16 rounded-xl sm:rounded-2xl p-1 sm:p-1.5 shadow-md ring-1 ring-white/25"
+              imgClassName="rounded-lg sm:rounded-xl"
+              fallbackClassName="rounded-lg sm:rounded-xl"
             />
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center rounded-md bg-[#161345]/85 px-2.5 py-0.5 font-semibold text-white">
+            <div className="min-w-0 space-y-1 sm:space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+                <span className="inline-flex items-center rounded-md bg-[#161345]/85 px-2 py-0.5 font-semibold text-white">
                   Teacher Portal
                 </span>
                 <span className="font-medium text-[#BAE6FD]">
@@ -182,7 +182,7 @@ export function TeacherPortalPage() {
                 </span>
                 <span className="text-white/75">· {teacher?.designation ?? 'Teacher'}</span>
               </div>
-              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
+              <h1 className="font-display text-xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
                 Welcome, {teacher ? `${teacher.firstName} ${teacher.lastName}` : session.name}
               </h1>
               <p className="max-w-2xl text-xs sm:text-sm text-[#E0E7FF] leading-relaxed">
@@ -193,23 +193,23 @@ export function TeacherPortalPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => navigate('/students')}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs transition-all hover:bg-white/25 active:scale-[0.98] cursor-pointer"
+              className="inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-white/25 bg-white/15 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs transition-all hover:bg-white/25 active:scale-[0.98] cursor-pointer"
             >
-              <Users className="h-4 w-4" />
+              <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span>My Students</span>
             </button>
             {perms.canMarkAttendance && (
               <button
                 type="button"
                 onClick={() => navigate('/attendance')}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-xs sm:text-sm font-semibold text-[#1E1B4B] shadow-sm transition-all hover:bg-[#F4F7FB] active:scale-[0.98] cursor-pointer"
+                className="inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-white px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#1E1B4B] shadow-sm transition-all hover:bg-[#F4F7FB] active:scale-[0.98] cursor-pointer"
               >
-                <CheckSquare className="h-4 w-4 text-[#4F46E5]" />
-                <span>Take Attendance</span>
+                <CheckSquare className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#4F46E5]" />
+                <span>Attendance</span>
               </button>
             )}
           </div>
@@ -227,7 +227,7 @@ export function TeacherPortalPage() {
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
           <StatCard
             label="Assigned Classes"
             value={assignedClassesList.length}
@@ -286,7 +286,7 @@ export function TeacherPortalPage() {
               Quick Actions
             </h2>
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             {quickActions.map((action) => {
               const Icon = action.icon;
               return (
@@ -294,18 +294,18 @@ export function TeacherPortalPage() {
                   key={action.label}
                   type="button"
                   onClick={action.onClick}
-                  className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 text-left shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#4F46E5]/45 hover:shadow-md cursor-pointer"
+                  className="group flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-2.5 sm:p-3.5 text-left shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#4F46E5]/45 hover:shadow-md cursor-pointer"
                 >
                   <span
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs transition-transform duration-150 group-hover:scale-105 ${action.iconBg}`}
+                    className={`inline-flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg sm:rounded-xl text-white shadow-xs transition-transform duration-150 group-hover:scale-105 ${action.iconBg}`}
                   >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
                     <div className="truncate text-xs sm:text-sm font-bold text-[#1E1B4B]">
                       {action.label}
                     </div>
-                    <div className="truncate text-[11px] text-[#64748B]">
+                    <div className="truncate text-[10px] sm:text-[11px] text-[#64748B]">
                       {action.subtitle}
                     </div>
                   </div>

@@ -31,7 +31,6 @@ export function LoginPage() {
   const role = useErpStore((s) => s.session.role);
   const settings = useErpStore((s) => s.settings);
 
-  const [portalMode, setPortalMode] = React.useState<'academy_owner' | 'teacher'>('academy_owner');
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [loadingEmail, setLoadingEmail] = React.useState(false);
@@ -124,9 +123,9 @@ export function LoginPage() {
   const academyTagline = settings.tagline?.trim() || 'Inspiring Excellence, Shaping Futures';
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row bg-[#F4F7FB]">
-      {/* Brand Panel (Clean & compact on mobile, full hero showcase on desktop) */}
-      <div className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-[#1E1B4B] via-[#2B2670] to-[#4F46E5] px-5 py-6 text-white sm:p-8 lg:w-[45%] lg:p-12">
+    <div className="flex min-h-[100dvh] flex-col lg:flex-row bg-[#F4F7FB]">
+      {/* Brand Panel (Slim & compact on mobile, full hero showcase on desktop) */}
+      <div className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-[#1E1B4B] via-[#2B2670] to-[#4F46E5] px-4 py-4 text-white sm:px-6 sm:py-5 lg:w-[45%] lg:p-12">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-white/10 blur-3xl"
@@ -136,19 +135,19 @@ export function LoginPage() {
           className="pointer-events-none absolute -bottom-16 -left-10 h-52 w-52 rounded-full bg-[#10B981]/15 blur-3xl"
         />
 
-        <div className="relative flex items-center gap-3.5">
+        <div className="relative flex items-center gap-3">
           <AcademyLogoMark
             logoUrl={settings.logoUrl}
             academyName={academyName}
-            className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl p-1 shadow-lg ring-1 ring-white/25"
-            imgClassName="rounded-xl"
-            fallbackClassName="rounded-xl"
+            className="h-10 w-10 sm:h-12 sm:w-12 lg:h-14 lg:w-14 rounded-xl sm:rounded-2xl p-1 shadow-lg ring-1 ring-white/25"
+            imgClassName="rounded-lg sm:rounded-xl"
+            fallbackClassName="rounded-lg sm:rounded-xl"
           />
           <div className="min-w-0">
-            <div className="truncate font-display text-lg sm:text-xl font-bold tracking-tight text-white">
+            <div className="truncate font-display text-base sm:text-lg lg:text-xl font-bold tracking-tight text-white">
               {academyName}
             </div>
-            <div className="truncate text-xs text-[#C7D2FE]">{academyTagline}</div>
+            <div className="truncate text-[11px] sm:text-xs text-[#C7D2FE]">{academyTagline}</div>
           </div>
         </div>
 
@@ -178,10 +177,6 @@ export function LoginPage() {
           </div>
         </div>
 
-        <p className="relative mt-3 text-xs text-[#E0E7FF] lg:hidden leading-relaxed">
-          Cloud-synced student directory, daily attendance, fee desk &amp; role-based portals.
-        </p>
-
         <div className="relative hidden lg:flex items-center gap-2 text-xs text-[#E0E7FF]">
           <ShieldCheck className="h-4 w-4 text-[#6EE7B7] shrink-0" />
           <span>{academyName} Management System · Secured by Firebase Authentication</span>
@@ -189,56 +184,25 @@ export function LoginPage() {
       </div>
 
       {/* Right Sign-In Card */}
-      <div className="flex flex-1 items-center justify-center p-4 sm:p-8 lg:p-12">
-        <div className="w-full max-w-md sm:max-w-lg space-y-5 sm:space-y-6 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-8 shadow-[0_10px_35px_rgba(30,27,75,0.06)]">
+      <div className="flex flex-1 items-start sm:items-center justify-center p-4 sm:p-8 lg:p-12">
+        <div className="w-full max-w-md sm:max-w-lg space-y-4 sm:space-y-5 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-7 shadow-[0_10px_35px_rgba(30,27,75,0.06)]">
           <div>
-            <h2 className="font-display text-xl font-bold text-[#1E1B4B]">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-[#1E1B4B]">
               Sign in to {academyName}
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#64748B]">
-              Sign in with Google or your Academy Email &amp; Password. Access is assigned by role.
+            <p className="mt-0.5 text-xs sm:text-sm text-[#64748B]">
+              Sign in with Google or your Academy Email &amp; Password.
             </p>
           </div>
 
-          {/* Portal Guidance Tabs */}
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F4F7FB] p-1">
-            <button
-              type="button"
-              onClick={() => setPortalMode('academy_owner')}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-all cursor-pointer ${
-                portalMode === 'academy_owner'
-                  ? 'bg-[#1E1B4B] text-white shadow-sm'
-                  : 'text-[#64748B] hover:text-[#0F172A]'
-              }`}
-            >
-              <ShieldCheck className="h-4 w-4" />
-              <span>Super Admin</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPortalMode('teacher')}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-all cursor-pointer ${
-                portalMode === 'teacher'
-                  ? 'bg-[#4F46E5] text-white shadow-sm'
-                  : 'text-[#64748B] hover:text-[#0F172A]'
-              }`}
-            >
-              <GraduationCap className="h-4 w-4" />
-              <span>Teacher</span>
-            </button>
-          </div>
-
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569]">
-            {portalMode === 'academy_owner' ? (
-              <span>
-                Super Admin accounts have full control over students, fees, teachers, branding, and academy settings.
-              </span>
-            ) : (
-              <span>
-                Teachers sign in with the email address registered by the Super Admin under{' '}
-                <strong className="text-[#1E1B4B]">Teachers</strong>.
-              </span>
-            )}
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] sm:text-xs text-[#475569]">
+            <div className="flex items-center gap-1 pt-0.5 shrink-0 text-[#4F46E5]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <GraduationCap className="h-3.5 w-3.5" />
+            </div>
+            <span>
+              Your verified account automatically opens either the <strong className="text-[#1E1B4B]">Super Admin</strong> console or your assigned <strong className="text-[#1E1B4B]">Teacher Portal</strong>.
+            </span>
           </div>
 
           {displayError && (
