@@ -1,4 +1,5 @@
-import type { TeacherPermissions, UserRole } from '@/types/erp';
+import type { AcademicClass, StaffMember, TeacherPermissions, UserRole } from '@/types/erp';
+import { FIXED_CLASS_IDS, normalizeClassIdList } from '@/data/fixedClasses';
 
 export type ErpModule =
   | 'dashboard'
@@ -8,7 +9,6 @@ export type ErpModule =
   | 'finance'
   | 'cash_desk'
   | 'complaints'
-  | 'teachers'
   | 'teacher_portal'
   | 'teacher_profile'
   | 'reports'
@@ -32,7 +32,6 @@ const ADMIN_MODULES: ErpModule[] = [
   'finance',
   'cash_desk',
   'complaints',
-  'teachers',
   'reports',
   'settings',
 ];
@@ -52,14 +51,14 @@ export const ROLE_DEFINITIONS: Record<UserRole, RoleMeta> = {
   super_admin: {
     id: 'super_admin',
     label: 'Super Admin',
-    description: 'Full academy control across students, attendance, fees, complaints, teachers, reports, and settings',
+    description: 'Full academy control across students, attendance, fees, complaints, reports, and settings',
     defaultRoute: '/dashboard',
     allowedModules: ADMIN_MODULES,
   },
   academy_owner: {
     id: 'academy_owner',
     label: 'Super Admin',
-    description: 'Full academy control across students, attendance, fees, complaints, teachers, reports, and settings',
+    description: 'Full academy control across students, attendance, fees, complaints, reports, and settings',
     defaultRoute: '/dashboard',
     allowedModules: ADMIN_MODULES,
   },
@@ -131,4 +130,44 @@ export function canAccessModule(
   }
 
   return TEACHER_BASE_MODULES.includes(module);
+}
+
+/**
+ * Resolves the authoritative assigned class IDs for a Teacher view (or Super Admin previewing Teacher Portal).
+ * Always checks userRecord.assignedClassIds first, then matching staff record, and normalizes to the 14 fixed classes.
+ */
+export function getEffectiveAssignedClassIds(
+  userRecord: {
+    role?: string;
+    email?: string;
+    linkedTeacherId?: string;
+    assignedClassIds?: string[];
+  } | null | undefined,
+  staff: StaffMember[],
+  legacyClasses: AcademicClass[] = []
+): string[] {
+  if (!userRecord) return [];
+
+  // Super Admin previewing Teacher Portal sees all 14 fixed classes unless they have a linked subset
+  if (userRecord.role === 'super_admin' || userRecord.role === 'academy_owner') {
+    return FIXED_CLASS_IDS;
+  }
+
+  const fromUser = normalizeClassIdList(userRecord.assignedClassIds, legacyClasses);
+  if (fromUser.length > 0) return fromUser;
+
+  const emailLower = (userRecord.email ?? '').trim().toLowerCase();
+  const matchedStaff =
+    (userRecord.linkedTeacherId
+      ? staff.find((m) => m.id === userRecord.linkedTeacherId)
+      : undefined) ??
+    (emailLower
+      ? staff.find((m) => m.email.trim().toLowerCase() === emailLower)
+      : undefined);
+
+  if (matchedStaff) {
+    return normalizeClassIdList(matchedStaff.assignedClassIds, legacyClasses);
+  }
+
+  return [];
 }

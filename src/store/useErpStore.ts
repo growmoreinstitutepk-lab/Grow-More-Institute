@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import {
   createCleanAcademyState,
-  createStarterClassesTemplate,
   DEFAULT_ACADEMIC_YEARS,
   DEFAULT_CAMPUSES,
   DEFAULT_GROUPS,
@@ -9,6 +8,13 @@ import {
   DEFAULT_SUBJECTS,
   type ErpAppState,
 } from '@/data/defaults';
+import {
+  FIXED_CLASSES,
+  FIXED_DEFAULT_SECTIONS,
+  mergeFixedClassesWithFeeOverrides,
+  normalizeClassIdList,
+  resolveFixedClassId,
+} from '@/data/fixedClasses';
 import {
   createFeeLedgerEntryInFirestore,
   deleteComplaintFromFirestore,
@@ -28,6 +34,7 @@ import {
   sendFirebasePasswordReset,
   syncTeacherStatusAndInviteInFirestore,
   updateStudentInFirestore,
+  updateTeacherUserClassAccessInFirestore,
   writeAuditLogToFirestore,
   type FirestoreUserRecord,
   type PublicBrandingDocument,
@@ -61,6 +68,8 @@ interface AuthAndUiState {
   isAuthenticated: boolean;
   authError: string | null;
   userRecord: FirestoreUserRecord | null;
+  allUsers: FirestoreUserRecord[];
+  rawStoredClasses: AcademicClass[];
   dataLoaded: boolean;
   studentModalOpen: boolean;
   editingStudent: Student | null;
@@ -70,6 +79,8 @@ interface ErpActions {
   // Firebase session & hydration
   setAuthLoading: () => void;
   setAuthUser: (session: AuthSession, userRecord: FirestoreUserRecord) => void;
+  setUserRecord: (userRecord: FirestoreUserRecord) => void;
+  setAllUsers: (allUsers: FirestoreUserRecord[]) => void;
   clearAuthUser: (errorMsg?: string | null) => void;
   hydratePublicBranding: (docData: PublicBrandingDocument | null) => void;
   hydrateSettingsFromFirestore: (docData: SettingsDocument | null) => void;
@@ -145,6 +156,8 @@ interface ErpActions {
     amount: number;
     method: PaymentMethod;
     description: string;
+    paymentDate?: string;
+    remarks?: string;
     transactionRef?: string;
     billingMonth?: string;
     applyAdvanceAmount?: number;
@@ -172,7 +185,8 @@ interface ErpActions {
   }) => Promise<FeeLedgerEntry>;
   reverseLedgerEntry: (entryId: string, reason: string) => Promise<void>;
 
-  // Teachers
+  // Teachers & Access
+  updateTeacherClassAccess: (uid: string, assignedClassIds: string[]) => Promise<void>;
   addStaffMember: (
     member: Omit<StaffMember, 'id' | 'evaluations'>,
     initialPassword?: string
@@ -210,6 +224,8 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
   isAuthenticated: false,
   authError: null,
   userRecord: null,
+  allUsers: [],
+  rawStoredClasses: [],
   dataLoaded: false,
   studentModalOpen: false,
   editingStudent: null,
@@ -225,6 +241,19 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       userRecord,
       selectedCampusId: isAdminRole(session.role) ? 'all' : session.campusId || 'camp_main',
     }),
+
+  setUserRecord: (userRecord) =>
+    set((state) => ({
+      userRecord,
+      session: {
+        ...state.session,
+        name: userRecord.name || state.session.name,
+        role: isSuperAdminRecord(userRecord) ? state.session.role : 'teacher',
+        linkedTeacherId: userRecord.linkedTeacherId,
+      },
+    })),
+
+  setAllUsers: (allUsers) => set({ allUsers }),
 
   clearAuthUser: (errorMsg = null) =>
     set((state) => ({
@@ -242,6 +271,8 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       isAuthenticated: false,
       authError: errorMsg,
       userRecord: null,
+      allUsers: [],
+      rawStoredClasses: [],
       dataLoaded: false,
       studentModalOpen: false,
       editingStudent: null,
@@ -268,13 +299,14 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
     const {
       campuses,
       classes,
-      sections,
+      sections: _ignoredSections,
       subjects,
       groups,
       academicYears,
       ...rawAcademySettings
     } = docData;
     const academySettings = normalizeBrandingFields(rawAcademySettings);
+    const mergedFixed = mergeFixedClassesWithFeeOverrides(classes);
 
     set((state) => ({
       settings: {
@@ -294,8 +326,9 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
         },
       },
       campuses: campuses && campuses.length > 0 ? campuses : state.campuses.length > 0 ? state.campuses : DEFAULT_CAMPUSES,
-      classes: classes ?? state.classes,
-      sections: sections ?? state.sections,
+      rawStoredClasses: classes ?? state.rawStoredClasses,
+      classes: mergedFixed,
+      sections: FIXED_DEFAULT_SECTIONS,
       subjects: subjects && subjects.length > 0 ? subjects : DEFAULT_SUBJECTS,
       groups: groups && groups.length > 0 ? groups : DEFAULT_GROUPS,
       academicYears:
@@ -303,7 +336,56 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
     }));
   },
 
-  setCollectionData: (patch) => set(patch),
+  setCollectionData: (patch) =>
+    set((state) => {
+      const legacyClasses = state.rawStoredClasses;
+      const nextPatch = { ...patch };
+
+      if (nextPatch.students) {
+        nextPatch.students = nextPatch.students.map((stu) => {
+          const resolvedClassId = resolveFixedClassId(stu.classId, legacyClasses);
+          const defaultSection =
+            FIXED_DEFAULT_SECTIONS.find((sec) => sec.classId === resolvedClassId)?.id ??
+            stu.sectionId ??
+            '';
+          return resolvedClassId === stu.classId
+            ? stu
+            : { ...stu, classId: resolvedClassId, sectionId: defaultSection };
+        });
+      }
+
+      if (nextPatch.studentAttendance) {
+        nextPatch.studentAttendance = nextPatch.studentAttendance.map((att) => {
+          const resolvedClassId = resolveFixedClassId(att.classId, legacyClasses);
+          return resolvedClassId === att.classId ? att : { ...att, classId: resolvedClassId };
+        });
+      }
+
+      if (nextPatch.feeLedger) {
+        nextPatch.feeLedger = nextPatch.feeLedger.map((entry) => {
+          if (!entry.classId) return entry;
+          const resolvedClassId = resolveFixedClassId(entry.classId, legacyClasses);
+          return resolvedClassId === entry.classId ? entry : { ...entry, classId: resolvedClassId };
+        });
+      }
+
+      if (nextPatch.disciplineRecords) {
+        nextPatch.disciplineRecords = nextPatch.disciplineRecords.map((rec) => {
+          if (!rec.classId) return rec;
+          const resolvedClassId = resolveFixedClassId(rec.classId, legacyClasses);
+          return resolvedClassId === rec.classId ? rec : { ...rec, classId: resolvedClassId };
+        });
+      }
+
+      if (nextPatch.staff) {
+        nextPatch.staff = nextPatch.staff.map((m) => ({
+          ...m,
+          assignedClassIds: normalizeClassIdList(m.assignedClassIds, legacyClasses),
+        }));
+      }
+
+      return nextPatch;
+    }),
   setDataLoaded: (loaded) => set({ dataLoaded: loaded }),
 
   openAddStudentModal: () => set({ editingStudent: null, studentModalOpen: true }),
@@ -345,13 +427,19 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
   },
 
   addStudent: async (data, options) => {
-    const { students, classes, session, settings } = get();
-    const classmates = students.filter(
-      (s) => s.classId === data.classId && s.sectionId === data.sectionId
-    );
-    const rollTaken = data.rollNo && classmates.some((c) => c.rollNo === data.rollNo);
+    const { students, classes, rawStoredClasses, session, settings } = get();
+    const resolvedClassId = resolveFixedClassId(data.classId, rawStoredClasses);
+    const resolvedSectionId =
+      FIXED_DEFAULT_SECTIONS.find((sec) => sec.classId === resolvedClassId)?.id ??
+      data.sectionId ??
+      '';
+
+    const classmates = students.filter((s) => s.classId === resolvedClassId);
+    if (data.rollNo && data.rollNo > 0 && classmates.some((c) => c.rollNo === data.rollNo)) {
+      throw new Error(`Roll No. ${data.rollNo} is already assigned in this class.`);
+    }
     const nextRoll =
-      data.rollNo && data.rollNo > 0 && !rollTaken
+      data.rollNo && data.rollNo > 0
         ? data.rollNo
         : classmates.reduce((max, s) => Math.max(max, s.rollNo), 0) + 1;
 
@@ -360,6 +448,8 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
 
     const newStudent: Student = {
       ...data,
+      classId: resolvedClassId,
+      sectionId: resolvedSectionId,
       id: generateId('stu'),
       rollNo: nextRoll,
       documents: [],
@@ -374,7 +464,7 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       ],
     };
 
-    const cls = classes.find((c) => c.id === data.classId);
+    const cls = classes.find((c) => c.id === resolvedClassId);
     const monthlyFee = data.monthlyFeeOverride ?? cls?.monthlyFee ?? settings.defaultMonthlyFee;
     const autoEntries: FeeLedgerEntry[] = [];
 
@@ -382,7 +472,7 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       autoEntries.push({
         id: generateId('led'),
         studentId: newStudent.id,
-        classId: newStudent.classId,
+        classId: resolvedClassId,
         campusId: newStudent.campusId,
         date: today,
         billingMonth: currentMonth,
@@ -396,7 +486,7 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
           autoEntries.push({
             id: generateId('led'),
             studentId: newStudent.id,
-            classId: newStudent.classId,
+            classId: resolvedClassId,
             campusId: newStudent.campusId,
             date: today,
             billingMonth: currentMonth,
@@ -411,7 +501,7 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       autoEntries.push({
         id: generateId('led'),
         studentId: newStudent.id,
-        classId: newStudent.classId,
+        classId: resolvedClassId,
         campusId: newStudent.campusId,
         date: today,
         billingMonth: currentMonth,
@@ -427,8 +517,29 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
   },
 
   updateStudent: async (id, patch) => {
-    const { students, session } = get();
+    const { students, rawStoredClasses, session } = get();
     const existing = students.find((s) => s.id === id);
+    const sanitizedPatch = { ...patch };
+
+    if (sanitizedPatch.classId) {
+      sanitizedPatch.classId = resolveFixedClassId(sanitizedPatch.classId, rawStoredClasses);
+      sanitizedPatch.sectionId =
+        FIXED_DEFAULT_SECTIONS.find((sec) => sec.classId === sanitizedPatch.classId)?.id ??
+        existing?.sectionId ??
+        '';
+    }
+
+    const targetClassId = sanitizedPatch.classId ?? existing?.classId;
+    const targetRollNo = sanitizedPatch.rollNo ?? existing?.rollNo;
+    if (targetClassId && targetRollNo && targetRollNo > 0) {
+      const duplicateRoll = students.some(
+        (s) => s.id !== id && s.classId === targetClassId && s.rollNo === targetRollNo
+      );
+      if (duplicateRoll) {
+        throw new Error(`Roll No. ${targetRollNo} is already assigned in this class.`);
+      }
+    }
+
     const nextHistory = [
       {
         id: generateId('act'),
@@ -439,7 +550,7 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       },
       ...(existing?.activityHistory ?? []).slice(0, 39),
     ];
-    await updateStudentInFirestore(id, { ...patch, activityHistory: nextHistory });
+    await updateStudentInFirestore(id, { ...sanitizedPatch, activityHistory: nextHistory });
     get().logAudit('Students', 'Updated student record', id);
   },
 
@@ -486,49 +597,43 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
     set({ academicYears: nextYears, settings: nextSettings });
   },
 
-  addClass: async (cls) => {
-    const next = [...get().classes, { ...cls, id: generateId('cls') }];
-    await saveSettingsToFirestore({ ...buildSettingsPayload(get()), classes: next });
-    set({ classes: next });
+  // Classes are strictly locked to the 14 fixed classes; only fee overrides can be updated
+  addClass: async () => {
+    throw new Error('Classes are fixed to the 14 standard classes (K.G to 10).');
   },
 
   updateClass: async (id, patch) => {
-    const next = get().classes.map((c) => (c.id === id ? { ...c, ...patch } : c));
-    await saveSettingsToFirestore({ ...buildSettingsPayload(get()), classes: next });
-    set({ classes: next });
-  },
-
-  deleteClass: async (id) => {
-    const nextClasses = get().classes.filter((c) => c.id !== id);
-    const nextSections = get().sections.filter((sec) => sec.classId !== id);
+    const next = mergeFixedClassesWithFeeOverrides(
+      get().classes.map((c) => (c.id === id ? { ...c, ...patch } : c))
+    );
     await saveSettingsToFirestore({
       ...buildSettingsPayload(get()),
-      classes: nextClasses,
-      sections: nextSections,
+      classes: next,
+      sections: FIXED_DEFAULT_SECTIONS,
     });
-    set({ classes: nextClasses, sections: nextSections });
+    set({ classes: next, sections: FIXED_DEFAULT_SECTIONS });
   },
 
-  addSection: async (sec) => {
-    const next = [...get().sections, { ...sec, id: generateId('sec') }];
-    await saveSettingsToFirestore({ ...buildSettingsPayload(get()), sections: next });
-    set({ sections: next });
+  deleteClass: async () => {
+    throw new Error('Fixed classes cannot be deleted.');
   },
 
-  deleteSection: async (id) => {
-    const next = get().sections.filter((s) => s.id !== id);
-    await saveSettingsToFirestore({ ...buildSettingsPayload(get()), sections: next });
-    set({ sections: next });
+  addSection: async () => {
+    // Sections remain fixed to default class sections
+  },
+
+  deleteSection: async () => {
+    // Sections remain fixed to default class sections
   },
 
   createStarterClasses: async () => {
-    const template = createStarterClassesTemplate();
+    const next = mergeFixedClassesWithFeeOverrides(get().classes);
     await saveSettingsToFirestore({
       ...buildSettingsPayload(get()),
-      classes: template.classes,
-      sections: template.sections,
+      classes: next,
+      sections: FIXED_DEFAULT_SECTIONS,
     });
-    set({ classes: template.classes, sections: template.sections });
+    set({ classes: next, sections: FIXED_DEFAULT_SECTIONS });
   },
 
   updateSettings: async (patch) => {
@@ -556,12 +661,22 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
   },
 
   markStudentAttendance: async (records) => {
-    const actor = get().session.name || get().session.email;
-    const payload: StudentAttendanceRecord[] = records.map((rec) => ({
-      id: `${rec.date}_${rec.studentId}`,
-      ...rec,
-      markedBy: actor,
-    }));
+    const { session, rawStoredClasses } = get();
+    const actor = session.name || session.email;
+    const payload: StudentAttendanceRecord[] = records.map((rec) => {
+      const resolvedClassId = resolveFixedClassId(rec.classId, rawStoredClasses);
+      const resolvedSectionId =
+        FIXED_DEFAULT_SECTIONS.find((sec) => sec.classId === resolvedClassId)?.id ??
+        rec.sectionId ??
+        '';
+      return {
+        id: `${rec.date}_${rec.studentId}`,
+        ...rec,
+        classId: resolvedClassId,
+        sectionId: resolvedSectionId,
+        markedBy: actor,
+      };
+    });
     await saveAttendanceBatchToFirestore(payload);
     get().logAudit('Attendance', `Marked attendance (${payload.length} students)`, records[0]?.date ?? '');
   },
@@ -572,14 +687,59 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
     amount,
     method,
     description,
+    paymentDate,
+    remarks,
     transactionRef,
     billingMonth = getCurrentMonthIso(),
     applyAdvanceAmount = 0,
     addExcessToAdvance = 0,
   }) => {
-    const { session, settings, students } = get();
+    const { session, settings, students, feeLedger } = get();
     const stu = students.find((s) => s.id === studentId);
-    const today = getTodayIso();
+    const txDate = paymentDate && /^\d{4}-\d{2}-\d{2}$/.test(paymentDate) ? paymentDate : getTodayIso();
+    const cleanRef = transactionRef?.trim() || undefined;
+    const cleanRemarks = remarks?.trim();
+    const finalDescription =
+      cleanRemarks && !description.includes(cleanRemarks)
+        ? `${description} — ${cleanRemarks}`
+        : description;
+
+    // Duplicate transaction reference guard (ignores reversed receipts)
+    if (cleanRef) {
+      const refLower = cleanRef.toLowerCase();
+      const duplicateRef = feeLedger.find(
+        (e) =>
+          !e.isReversed &&
+          e.type === 'payment' &&
+          (e.transactionRef ?? '').trim().toLowerCase() === refLower
+      );
+      if (duplicateRef) {
+        throw new Error(
+          `Duplicate payment blocked: Transaction Ref "${cleanRef}" was already used on receipt ${duplicateRef.receiptNo ?? duplicateRef.id}.`
+        );
+      }
+    }
+
+    // Duplicate identical active payment guard (same student, date, month, amount, method & description)
+    if (amount > 0) {
+      const duplicatePayment = feeLedger.find(
+        (e) =>
+          e.studentId === studentId &&
+          !e.isReversed &&
+          e.type === 'payment' &&
+          e.date === txDate &&
+          e.billingMonth === billingMonth &&
+          e.amount === amount &&
+          (e.paymentMethod ?? '') === method &&
+          e.description === finalDescription
+      );
+      if (duplicatePayment) {
+        throw new Error(
+          `Duplicate payment blocked: an identical ${method} payment (${settings.currencySymbol}${amount.toLocaleString()}) on ${txDate} is already saved as receipt ${duplicatePayment.receiptNo ?? duplicatePayment.id}.`
+        );
+      }
+    }
+
     const receiptNo = `${settings.receiptPrefix}-${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 89)}`;
     const newEntries: FeeLedgerEntry[] = [];
     const actorName = session.name || session.email;
@@ -591,13 +751,13 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
         studentId,
         classId: stu?.classId ?? '',
         campusId,
-        date: today,
+        date: txDate,
         billingMonth,
         type: 'payment',
-        description,
+        description: finalDescription,
         amount,
         paymentMethod: method,
-        transactionRef: transactionRef?.trim() || undefined,
+        transactionRef: cleanRef,
         receiptNo,
         collectedBy: actorName,
       };
@@ -610,13 +770,13 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
         studentId,
         classId: stu?.classId ?? '',
         campusId,
-        date: today,
+        date: txDate,
         billingMonth,
         type: 'advance_applied',
         description: `Advance Credit Applied (${receiptNo})`,
         amount: applyAdvanceAmount,
         paymentMethod: method,
-        transactionRef: transactionRef?.trim() || undefined,
+        transactionRef: cleanRef,
         receiptNo,
         collectedBy: actorName,
       };
@@ -632,7 +792,7 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       addExcessToAdvance,
       activityEntry: {
         id: generateId('act'),
-        date: today,
+        date: txDate,
         category: 'fee',
         summary: `Fee Receipt ${receiptNo}: ${settings.currencySymbol}${amount + applyAdvanceAmount}`,
         actor: actorName,
@@ -705,6 +865,22 @@ export const useErpStore = create<ErpStore>()((set, get) => ({
       reversalEntry,
     });
     get().logAudit('Cash Desk', `Reversed entry (${reason})`, entryId);
+  },
+
+  updateTeacherClassAccess: async (uid, assignedClassIds) => {
+    const normalized = await updateTeacherUserClassAccessInFirestore(uid, assignedClassIds);
+    set((state) => ({
+      allUsers: state.allUsers.map((u) =>
+        u.uid === uid
+          ? { ...u, assignedClassIds: normalized, classScopeRestricted: true }
+          : u
+      ),
+    }));
+    get().logAudit(
+      'Settings',
+      `Updated teacher class access (${normalized.length} classes)`,
+      uid
+    );
   },
 
   addStaffMember: async (member, initialPassword) => {

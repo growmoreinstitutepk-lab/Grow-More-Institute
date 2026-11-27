@@ -14,7 +14,7 @@
   --color-cyan-500: #06B6D4;
   --color-purple-500: #8B5CF6;
   --color-pink-500: #EC4899;
-  --color-canvas: #F4F7FB;
+  --color-canvas: #F8FAFC;
   --color-surface: #FFFFFF;
   --color-ink: #0F172A;
   --color-muted: #64748B;
@@ -25,10 +25,12 @@
 }
 
 @layer base {
-  html {
+  html, body {
     font-family: var(--font-sans);
     color: #0F172A;
-    background-color: #F4F7FB;
+    background-color: #F8FAFC;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, h3, h4, .font-display {

@@ -123,36 +123,32 @@ export function LoginPage() {
   const academyTagline = settings.tagline?.trim() || 'Inspiring Excellence, Shaping Futures';
 
   return (
-    <div className="flex min-h-[100dvh] flex-col lg:flex-row bg-[#F4F7FB]">
+    <div className="flex min-h-[100dvh] flex-col lg:flex-row bg-[#F8FAFC]">
       {/* Brand Panel (Slim & compact on mobile, full hero showcase on desktop) */}
-      <div className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-[#1E1B4B] via-[#2B2670] to-[#4F46E5] px-4 py-4 text-white sm:px-6 sm:py-5 lg:w-[45%] lg:p-12">
+      <div className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-[#1E1B4B] via-[#2B2670] to-[#4F46E5] px-4 py-3.5 text-white sm:px-6 sm:py-4 lg:w-[44%] lg:p-10">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-white/10 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-16 -left-10 h-52 w-52 rounded-full bg-[#10B981]/15 blur-3xl"
+          className="pointer-events-none absolute -right-14 -top-14 h-52 w-52 rounded-full bg-white/10 blur-3xl"
         />
 
-        <div className="relative flex items-center gap-3">
+        <div className="relative flex items-center gap-2.5 sm:gap-3">
           <AcademyLogoMark
             logoUrl={settings.logoUrl}
             academyName={academyName}
-            className="h-10 w-10 sm:h-12 sm:w-12 lg:h-14 lg:w-14 rounded-xl sm:rounded-2xl p-1 shadow-lg ring-1 ring-white/25"
-            imgClassName="rounded-lg sm:rounded-xl"
-            fallbackClassName="rounded-lg sm:rounded-xl"
+            className="h-9 w-9 sm:h-11 sm:w-11 lg:h-12 lg:w-12 rounded-xl p-0.5 shadow-md ring-1 ring-white/25"
+            imgClassName="rounded-lg"
+            fallbackClassName="rounded-lg"
           />
           <div className="min-w-0">
-            <div className="truncate font-display text-base sm:text-lg lg:text-xl font-bold tracking-tight text-white">
+            <div className="truncate font-display text-sm sm:text-base lg:text-lg font-bold tracking-tight text-white">
               {academyName}
             </div>
-            <div className="truncate text-[11px] sm:text-xs text-[#C7D2FE]">{academyTagline}</div>
+            <div className="truncate text-[11px] text-[#C7D2FE]">{academyTagline}</div>
           </div>
         </div>
 
-        <div className="relative hidden lg:block my-10 space-y-5">
-          <h1 className="font-display text-3xl xl:text-4xl font-bold leading-tight text-balance">
+        <div className="relative hidden lg:block my-8 space-y-4">
+          <h1 className="font-display text-3xl font-bold leading-tight text-balance">
             Modern, cloud-synced academic &amp; finance management for your institution.
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-[#E0E7FF]">
@@ -162,15 +158,15 @@ export function LoginPage() {
           </p>
 
           <div className="grid grid-cols-3 gap-3 pt-4 border-t border-white/15 max-w-md text-xs">
-            <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-xs">
               <div className="font-mono text-sm font-bold text-[#6EE7B7]">Live Sync</div>
               <div className="mt-0.5 text-[#E0E7FF]">Cloud Firestore</div>
             </div>
-            <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-xs">
               <div className="font-mono text-sm font-bold text-white">2 Portals</div>
               <div className="mt-0.5 text-[#E0E7FF]">Admin &amp; Teacher</div>
             </div>
-            <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-xs">
+            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-xs">
               <div className="font-mono text-sm font-bold text-[#A5B4FC]">Mobile Ready</div>
               <div className="mt-0.5 text-[#E0E7FF]">Installable PWA</div>
             </div>
@@ -184,36 +180,36 @@ export function LoginPage() {
       </div>
 
       {/* Right Sign-In Card */}
-      <div className="flex flex-1 items-start sm:items-center justify-center p-4 sm:p-8 lg:p-12">
-        <div className="w-full max-w-md sm:max-w-lg space-y-4 sm:space-y-5 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-7 shadow-[0_10px_35px_rgba(30,27,75,0.06)]">
+      <div className="flex flex-1 items-start sm:items-center justify-center p-3.5 sm:p-6 lg:p-10">
+        <div className="w-full max-w-md space-y-3.5 sm:space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
           <div>
-            <h2 className="font-display text-lg sm:text-xl font-bold text-[#1E1B4B]">
+            <h2 className="font-display text-base sm:text-lg font-bold text-[#1E1B4B]">
               Sign in to {academyName}
             </h2>
-            <p className="mt-0.5 text-xs sm:text-sm text-[#64748B]">
+            <p className="mt-0.5 text-xs text-slate-500">
               Sign in with Google or your Academy Email &amp; Password.
             </p>
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] sm:text-xs text-[#475569]">
+          <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] text-slate-600">
             <div className="flex items-center gap-1 pt-0.5 shrink-0 text-[#4F46E5]">
               <ShieldCheck className="h-3.5 w-3.5" />
               <GraduationCap className="h-3.5 w-3.5" />
             </div>
             <span>
-              Your verified account automatically opens either the <strong className="text-[#1E1B4B]">Super Admin</strong> console or your assigned <strong className="text-[#1E1B4B]">Teacher Portal</strong>.
+              Verified accounts open either the <strong className="text-[#1E1B4B]">Super Admin</strong> console or your <strong className="text-[#1E1B4B]">Teacher Portal</strong>.
             </span>
           </div>
 
           {displayError && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-[#DC2626]/30 bg-[#FEF2F2] p-3.5 text-xs text-[#B91C1C]">
+            <div className="flex items-start gap-2 rounded-lg border border-[#DC2626]/30 bg-[#FEF2F2] p-2.5 text-xs text-[#B91C1C]">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{displayError}</span>
             </div>
           )}
 
           {resetSent && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-[#16A34A]/30 bg-[#F0FDF4] p-3.5 text-xs text-[#15803D]">
+            <div className="flex items-start gap-2 rounded-lg border border-[#16A34A]/30 bg-[#F0FDF4] p-2.5 text-xs text-[#15803D]">
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{resetSent}</span>
             </div>
@@ -225,7 +221,7 @@ export function LoginPage() {
             variant="outline"
             disabled={loadingGoogle || loadingEmail}
             onClick={handleGoogleSignIn}
-            className="w-full h-11 justify-center gap-3 border-[#CBD5E1] font-semibold text-[#17233B] hover:bg-[#F8FAFC]"
+            className="w-full h-10 justify-center gap-2.5 border-slate-300 font-semibold text-slate-800 hover:bg-slate-50"
           >
             {loadingGoogle ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -252,17 +248,17 @@ export function LoginPage() {
             <span>Continue with Google</span>
           </Button>
 
-          <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-[#E2E8F0]" />
-            <span className="mx-3 shrink-0 text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
+          <div className="relative flex items-center py-0.5">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="mx-3 shrink-0 text-[10px] font-medium uppercase tracking-wider text-slate-400">
               Or Email &amp; Password
             </span>
-            <div className="flex-grow border-t border-[#E2E8F0]" />
+            <div className="flex-grow border-t border-slate-200" />
           </div>
 
-          <form onSubmit={handleEmailSignIn} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="login-email">Email Address</Label>
+          <form onSubmit={handleEmailSignIn} className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="login-email" className="text-xs">Email Address</Label>
               <Input
                 id="login-email"
                 type="email"
@@ -273,13 +269,13 @@ export function LoginPage() {
                 required
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <Label htmlFor="login-password">Password</Label>
+                <Label htmlFor="login-password" className="text-xs">Password</Label>
                 <button
                   type="button"
                   onClick={handleForgotPassword}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#4F46E5] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4F46E5] hover:underline cursor-pointer"
                 >
                   <KeyRound className="h-3 w-3" />
                   Forgot password?
@@ -299,7 +295,7 @@ export function LoginPage() {
               type="submit"
               variant="primary"
               disabled={loadingEmail || loadingGoogle}
-              className="w-full h-11"
+              className="w-full h-10"
             >
               {loadingEmail && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>Sign in with Email</span>

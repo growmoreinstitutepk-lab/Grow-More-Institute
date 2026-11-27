@@ -23,7 +23,7 @@ export function ChartCard({
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </CardHeader>
-      <CardContent className="pt-4">{children}</CardContent>
+      <CardContent className="pt-3">{children}</CardContent>
     </Card>
   );
 }

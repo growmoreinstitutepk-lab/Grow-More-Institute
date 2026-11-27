@@ -19,18 +19,53 @@ import { useErpStore } from '@/store/useErpStore';
 
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { AcademyDashboard } from '@/pages/dashboard/AcademyDashboard';
-import { TeacherPortalPage } from '@/pages/portals/TeacherPortalPage';
-import { StudentsDirectoryPage } from '@/pages/students/StudentsDirectoryPage';
-import { StudentProfilePage } from '@/pages/students/StudentProfilePage';
-import { AttendancePage } from '@/pages/attendance/AttendancePage';
-import { FinanceDashboardPage } from '@/pages/finance/FinanceDashboardPage';
-import { CashDeskPage } from '@/pages/finance/CashDeskPage';
-import { TeachersPage } from '@/pages/teachers/TeachersPage';
-import { TeacherProfilePage } from '@/pages/teachers/TeacherProfilePage';
-import { DisciplinePage } from '@/pages/discipline/DisciplinePage';
-import { ReportsCenterPage } from '@/pages/reports/ReportsCenterPage';
-import { SettingsPage } from '@/pages/settings/SettingsPage';
+
+const AcademyDashboard = React.lazy(() =>
+  import('@/pages/dashboard/AcademyDashboard').then((m) => ({ default: m.AcademyDashboard }))
+);
+const TeacherPortalPage = React.lazy(() =>
+  import('@/pages/portals/TeacherPortalPage').then((m) => ({ default: m.TeacherPortalPage }))
+);
+const StudentsDirectoryPage = React.lazy(() =>
+  import('@/pages/students/StudentsDirectoryPage').then((m) => ({
+    default: m.StudentsDirectoryPage,
+  }))
+);
+const StudentProfilePage = React.lazy(() =>
+  import('@/pages/students/StudentProfilePage').then((m) => ({ default: m.StudentProfilePage }))
+);
+const AttendancePage = React.lazy(() =>
+  import('@/pages/attendance/AttendancePage').then((m) => ({ default: m.AttendancePage }))
+);
+const FinanceDashboardPage = React.lazy(() =>
+  import('@/pages/finance/FinanceDashboardPage').then((m) => ({ default: m.FinanceDashboardPage }))
+);
+const CashDeskPage = React.lazy(() =>
+  import('@/pages/finance/CashDeskPage').then((m) => ({ default: m.CashDeskPage }))
+);
+const TeacherProfilePage = React.lazy(() =>
+  import('@/pages/teachers/TeacherProfilePage').then((m) => ({ default: m.TeacherProfilePage }))
+);
+const DisciplinePage = React.lazy(() =>
+  import('@/pages/discipline/DisciplinePage').then((m) => ({ default: m.DisciplinePage }))
+);
+const ReportsCenterPage = React.lazy(() =>
+  import('@/pages/reports/ReportsCenterPage').then((m) => ({ default: m.ReportsCenterPage }))
+);
+const SettingsPage = React.lazy(() =>
+  import('@/pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center p-6">
+      <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-medium text-slate-600 shadow-xs">
+        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#4F46E5]" />
+        <span>Loading view...</span>
+      </div>
+    </div>
+  );
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -60,16 +95,16 @@ function AuthGuard() {
 
   if (!authReady || (isAuthenticated && !dataLoaded)) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F7FB] p-6 text-center">
-        <div className="flex flex-col items-center gap-3.5 rounded-2xl border border-[#E2E8F0] bg-white px-8 py-7 shadow-[0_8px_30px_rgba(30,27,75,0.06)]">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#F8FAFC] p-4 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-6 py-5 shadow-sm">
           <AcademyLogoMark
             logoUrl={settings.logoUrl}
             academyName={academyName}
-            className="h-12 w-12 rounded-xl border border-[#E2E8F0] p-0.5 shadow-xs"
+            className="h-11 w-11 rounded-xl border border-[#E2E8F0] p-0.5 shadow-xs"
             imgClassName="rounded-lg"
             fallbackClassName="rounded-lg"
           />
-          <div className="flex items-center gap-2 font-display text-base font-bold text-[#1E1B4B]">
+          <div className="flex items-center gap-2 font-display text-sm sm:text-base font-bold text-[#1E1B4B]">
             <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" />
             <span>{academyName}</span>
           </div>
@@ -104,15 +139,16 @@ export default function App() {
         <FirebaseProvider>
           <DocumentTitleSync />
           <BrowserRouter>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
+            <React.Suspense fallback={<RouteLoadingFallback />}>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
 
-              <Route element={<AuthGuard />}>
-                <Route element={<AppShell />}>
-                  <Route path="/" element={<DefaultRedirect />} />
+                <Route element={<AuthGuard />}>
+                  <Route element={<AppShell />}>
+                    <Route path="/" element={<DefaultRedirect />} />
 
-                  {/* Portals & Dashboards */}
-                  <Route
+                    {/* Portals & Dashboards */}
+                    <Route
                     path="/dashboard"
                     element={
                       <PermissionGate module="dashboard">
@@ -193,23 +229,9 @@ export default function App() {
                     }
                   />
 
-                  {/* Teachers & Profile */}
-                  <Route
-                    path="/teachers"
-                    element={
-                      <PermissionGate module="teachers">
-                        <TeachersPage />
-                      </PermissionGate>
-                    }
-                  />
-                  <Route
-                    path="/teachers/:id"
-                    element={
-                      <PermissionGate module="teachers">
-                        <TeacherProfilePage />
-                      </PermissionGate>
-                    }
-                  />
+                  {/* Teacher Profile & Legacy Teacher Module Redirect */}
+                  <Route path="/teachers" element={<DefaultRedirect />} />
+                  <Route path="/teachers/:id" element={<DefaultRedirect />} />
                   <Route
                     path="/my-profile"
                     element={
@@ -254,6 +276,7 @@ export default function App() {
 
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
+            </React.Suspense>
             <Toaster richColors position="top-right" />
           </BrowserRouter>
         </FirebaseProvider>

@@ -12,6 +12,8 @@ import { toast } from 'sonner';
 
 export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const setAuthUser = useErpStore((s) => s.setAuthUser);
+  const setUserRecord = useErpStore((s) => s.setUserRecord);
+  const setAllUsers = useErpStore((s) => s.setAllUsers);
   const clearAuthUser = useErpStore((s) => s.clearAuthUser);
   const hydratePublicBranding = useErpStore((s) => s.hydratePublicBranding);
   const hydrateSettingsFromFirestore = useErpStore((s) => s.hydrateSettingsFromFirestore);
@@ -66,6 +68,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           onSettings: (docData) => hydrateSettingsFromFirestore(docData),
           onStudents: (students) => setCollectionData({ students }),
           onTeachers: (staff) => setCollectionData({ staff }),
+          onUsers: (allUsers) => setAllUsers(allUsers),
+          onUserRecordUpdate: (nextUserRecord) => setUserRecord(nextUserRecord),
           onAttendance: (studentAttendance) => setCollectionData({ studentAttendance }),
           onFeeLedger: (feeLedger) => setCollectionData({ feeLedger }),
           onComplaints: (disciplineRecords) => setCollectionData({ disciplineRecords }),
@@ -97,7 +101,15 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         unsubscribeCollections();
       }
     };
-  }, [clearAuthUser, hydrateSettingsFromFirestore, setAuthUser, setCollectionData, setDataLoaded]);
+  }, [
+    clearAuthUser,
+    hydrateSettingsFromFirestore,
+    setAllUsers,
+    setAuthUser,
+    setCollectionData,
+    setDataLoaded,
+    setUserRecord,
+  ]);
 
   return <>{children}</>;
 }

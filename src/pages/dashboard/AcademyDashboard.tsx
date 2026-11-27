@@ -43,6 +43,7 @@ import {
   calculateAcademyFinanceSummary,
   calculateStudentLedgerSummary,
 } from '@/lib/accounting';
+import { getFixedClassOrder } from '@/data/fixedClasses';
 import { AcademyLogoMark } from '@/components/shared/AcademyLogoMark';
 import { StatCard } from '@/components/shared/StatCard';
 import { ChartCard } from '@/components/shared/ChartCard';
@@ -58,6 +59,7 @@ const ATT_COLORS = ['#10B981', '#EF4444', '#F59E0B', '#4F46E5'];
 export function AcademyDashboard() {
   const navigate = useNavigate();
   const session = useErpStore((s) => s.session);
+  const allUsers = useErpStore((s) => s.allUsers);
   const selectedCampusId = useErpStore((s) => s.selectedCampusId);
   const campuses = useErpStore((s) => s.campuses);
   const academicYears = useErpStore((s) => s.academicYears);
@@ -82,7 +84,9 @@ export function AcademyDashboard() {
 
   const scopedClasses = React.useMemo(
     () =>
-      classes.filter((c) => selectedCampusId === 'all' || c.campusId === selectedCampusId),
+      classes
+        .filter((c) => selectedCampusId === 'all' || c.campusId === selectedCampusId)
+        .sort((a, b) => getFixedClassOrder(a.id) - getFixedClassOrder(b.id)),
     [classes, selectedCampusId]
   );
 
@@ -99,16 +103,21 @@ export function AcademyDashboard() {
     [scopedStudents]
   );
 
-  const activeTeachersCount = React.useMemo(
-    () =>
-      staff.filter(
+  const activeTeachersCount = React.useMemo(() => {
+    const emails = new Set<string>();
+    staff
+      .filter(
         (m) =>
           m.roleType === 'teacher' &&
           m.status === 'active' &&
           (selectedCampusId === 'all' || m.campusId === selectedCampusId)
-      ).length,
-    [staff, selectedCampusId]
-  );
+      )
+      .forEach((m) => emails.add(m.email.trim().toLowerCase() || m.id));
+    allUsers
+      .filter((u) => u.role === 'teacher')
+      .forEach((u) => emails.add(u.email.trim().toLowerCase() || u.uid));
+    return emails.size;
+  }, [staff, allUsers, selectedCampusId]);
 
   const currentYear =
     academicYears.find((y) => y.id === settings.currentSessionId) ?? academicYears[0];
@@ -337,63 +346,60 @@ export function AcademyDashboard() {
   ];
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Modern Growmore Gradient Welcome Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1E1B4B] via-[#312E81] to-[#4F46E5] p-4 sm:p-6 text-white shadow-md">
+    <div className="space-y-3.5 sm:space-y-4">
+      {/* Compact Growmore Welcome Banner */}
+      <section className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#1E1B4B] via-[#312E81] to-[#4F46E5] p-3.5 sm:p-5 text-white shadow-sm">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-white/10 blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-[#10B981]/15 blur-2xl"
+          className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl"
         />
 
-        <div className="relative flex flex-col gap-3.5 sm:gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-3 sm:gap-4 sm:items-center">
+        <div className="relative flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-2.5 sm:gap-3.5 sm:items-center">
             <AcademyLogoMark
               logoUrl={settings.logoUrl}
               academyName={settings.academyName?.trim() || 'Growmore Academy'}
-              className="h-12 w-12 sm:h-16 sm:w-16 rounded-xl sm:rounded-2xl p-1 sm:p-1.5 shadow-md ring-1 ring-white/25"
-              imgClassName="rounded-lg sm:rounded-xl"
-              fallbackClassName="rounded-lg sm:rounded-xl"
+              className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl p-1 shadow-sm ring-1 ring-white/25"
+              imgClassName="rounded-lg"
+              fallbackClassName="rounded-lg"
             />
-            <div className="min-w-0 space-y-1 sm:space-y-1.5">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-                <span className="inline-flex items-center rounded-md bg-[#161345]/85 px-2 py-0.5 font-semibold text-white">
+            <div className="min-w-0 space-y-0.5 sm:space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="font-semibold text-white">
                   {settings.academyName?.trim() || 'Growmore Academy'}
                 </span>
+                <span className="text-white/50">·</span>
                 <span className="font-medium text-[#BAE6FD]">{campusLabel}</span>
                 {currentYear && (
                   <span className="text-white/75">· Session {currentYear.name}</span>
                 )}
               </div>
-              <h1 className="font-display text-xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
+              <h1 className="font-display text-lg sm:text-2xl font-bold tracking-tight text-white leading-tight">
                 Dashboard
               </h1>
-              <p className="max-w-2xl text-xs sm:text-sm text-[#E0E7FF] leading-relaxed">
-                Welcome back, {session.name} · Managing {scopedStudents.length} students across{' '}
-                {scopedClasses.length} classes, {activeTeachersCount} active teachers, and{' '}
-                {currentMonthLabel} fee records.
+              <p className="max-w-2xl text-[11px] sm:text-xs text-[#E0E7FF] leading-snug">
+                Welcome, {session.name} · {scopedStudents.length} students across{' '}
+                {scopedClasses.length} classes · {activeTeachersCount} teachers ·{' '}
+                {currentMonthLabel}
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => navigate('/attendance')}
-              className="inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-white/25 bg-white/15 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-white backdrop-blur-xs transition-all hover:bg-white/25 active:scale-[0.98] cursor-pointer"
+              className="inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg border border-white/25 bg-white/15 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/25 active:scale-[0.98] cursor-pointer"
             >
-              <CheckSquare className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <CheckSquare className="h-3.5 w-3.5" />
               <span>Attendance</span>
             </button>
             <button
               type="button"
               onClick={() => openAddStudentModal()}
-              className="inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-white px-3 sm:px-4 text-xs sm:text-sm font-semibold text-[#1E1B4B] shadow-sm transition-all hover:bg-[#F4F7FB] active:scale-[0.98] cursor-pointer"
+              className="inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-[#1E1B4B] shadow-xs transition-colors hover:bg-[#F4F7FB] active:scale-[0.98] cursor-pointer"
             >
-              <UserPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#4F46E5]" />
+              <UserPlus className="h-3.5 w-3.5 text-[#4F46E5]" />
               <span>Add Student</span>
             </button>
           </div>
@@ -404,10 +410,10 @@ export function AcademyDashboard() {
       <IslamicAyatBanner />
 
       {/* Section Kicker + Class Filter */}
-      <div className="space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-[#4F46E5]" />
+      <div className="space-y-2.5 sm:space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <TrendingUp className="h-3.5 w-3.5 text-[#4F46E5]" />
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
               Academy Overview
             </h2>
@@ -430,7 +436,7 @@ export function AcademyDashboard() {
         </div>
 
         {/* 9 Colorful Clickable KPI Cards (2-col slim on mobile, 3-col on desktop) */}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
           <StatCard
             label="Total Students"
             value={scopedStudents.length}
@@ -507,16 +513,16 @@ export function AcademyDashboard() {
         </div>
       </div>
 
-      {/* Reference-Style Quick Actions Strip */}
-      <div className="space-y-2.5 sm:space-y-3">
-        <div className="flex items-center gap-2">
-          <Zap className="h-4 w-4 text-[#4F46E5]" />
+      {/* Slim Quick Actions Strip */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5">
+          <Zap className="h-3.5 w-3.5 text-[#4F46E5]" />
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
             Quick Actions
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
@@ -524,18 +530,18 @@ export function AcademyDashboard() {
                 key={action.label}
                 type="button"
                 onClick={action.onClick}
-                className="group flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-2.5 sm:p-3.5 text-left shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#4F46E5]/45 hover:shadow-md cursor-pointer"
+                className="group flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white p-2.5 text-left shadow-[0_1px_4px_rgba(15,23,42,0.03)] transition-all duration-150 hover:border-[#4F46E5]/45 hover:shadow-sm cursor-pointer"
               >
                 <span
-                  className={`inline-flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg sm:rounded-xl text-white shadow-xs transition-transform duration-150 group-hover:scale-105 ${action.iconBg}`}
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white shadow-xs transition-transform duration-150 group-hover:scale-105 ${action.iconBg}`}
                 >
-                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <div className="truncate text-xs sm:text-sm font-bold text-[#1E1B4B]">
+                  <div className="truncate text-xs font-bold text-[#1E1B4B]">
                     {action.label}
                   </div>
-                  <div className="truncate text-[10px] sm:text-[11px] text-[#64748B]">{action.subtitle}</div>
+                  <div className="truncate text-[10px] text-[#64748B]">{action.subtitle}</div>
                 </div>
               </button>
             );
@@ -544,30 +550,30 @@ export function AcademyDashboard() {
       </div>
 
       {/* 4 Real-Data Charts */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3">
         <ChartCard
           title="Monthly Fee Collection"
           description={`Expected monthly fees vs collected cash (${currentMonthLabel})`}
           className="lg:col-span-2"
         >
           {feeCollectionTrend.length === 0 ? (
-            <div className="flex h-56 sm:h-72 flex-col items-center justify-center text-center text-xs text-[#64748B]">
+            <div className="flex h-48 sm:h-60 flex-col items-center justify-center text-center text-xs text-[#64748B]">
               <p className="font-medium text-[#1E1B4B]">No fee ledger records yet</p>
               <p className="mt-1">Add students or collect fees to see live monthly collection charts.</p>
             </div>
           ) : (
-            <div className="h-56 sm:h-72 w-full">
+            <div className="h-48 sm:h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={feeCollectionTrend}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                   <Tooltip
                     formatter={(v) => formatCurrency(Number(v ?? 0), settings.currencySymbol)}
-                    contentStyle={{ borderRadius: 12, borderColor: '#E2E8F0', fontSize: 12 }}
+                    contentStyle={{ borderRadius: 10, borderColor: '#E2E8F0', fontSize: 12 }}
                   />
-                  <Bar dataKey="billed" name="Expected Fees" fill="#4F46E5" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="collected" name="Collected Cash" fill="#10B981" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="billed" name="Expected Fees" fill="#4F46E5" radius={[5, 5, 0, 0]} />
+                  <Bar dataKey="collected" name="Collected Cash" fill="#10B981" radius={[5, 5, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -579,12 +585,12 @@ export function AcademyDashboard() {
           description="Present, Absent, Late, and Leave breakdown"
         >
           {todayAttendance.length === 0 ? (
-            <div className="flex h-56 flex-col items-center justify-center text-center text-xs text-[#64748B]">
+            <div className="flex h-44 sm:h-48 flex-col items-center justify-center text-center text-xs text-[#64748B]">
               <p className="font-medium text-[#25205B]">No attendance marked today</p>
               <p className="mt-1">Open Attendance to mark today&apos;s roll call.</p>
             </div>
           ) : (
-            <div className="h-56 w-full">
+            <div className="h-44 sm:h-48 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -593,51 +599,51 @@ export function AcademyDashboard() {
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    innerRadius={52}
-                    outerRadius={80}
+                    innerRadius={44}
+                    outerRadius={68}
                     paddingAngle={3}
                   >
                     {attendanceOverviewData.map((entry, idx) => (
                       <Cell key={entry.name} fill={ATT_COLORS[idx % ATT_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={{ borderRadius: 12, borderColor: '#E2E8F0', fontSize: 12 }} />
+                  <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#E2E8F0', fontSize: 12 }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
           )}
-          <div className="mt-2 grid grid-cols-4 gap-2 text-center text-xs">
+          <div className="mt-2 grid grid-cols-4 gap-1.5 text-center text-xs">
             {attendanceOverviewData.map((item, idx) => (
-              <div key={item.name} className="rounded-xl bg-[#F3F6FC] p-1.5">
+              <div key={item.name} className="rounded-lg bg-[#F3F6FC] p-1.5">
                 <div className="font-bold tabular-nums" style={{ color: ATT_COLORS[idx] }}>
                   {item.value}
                 </div>
-                <div className="text-[11px] text-[#64748B]">{item.name}</div>
+                <div className="text-[10px] text-[#64748B]">{item.name}</div>
               </div>
             ))}
           </div>
         </ChartCard>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
         <ChartCard
           title="Class-wise Student Strength"
           description="Active students across academy classes"
         >
           {classStrengthData.length === 0 ? (
-            <div className="flex h-64 flex-col items-center justify-center text-center text-xs text-[#64748B]">
+            <div className="flex h-48 sm:h-56 flex-col items-center justify-center text-center text-xs text-[#64748B]">
               <p className="font-medium text-[#25205B]">No classes configured</p>
               <p className="mt-1">Add classes in Settings to organize student strength.</p>
             </div>
           ) : (
-            <div className="h-64 w-full">
+            <div className="h-48 sm:h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={classStrengthData} layout="vertical" margin={{ left: 10 }}>
+                <BarChart data={classStrengthData} layout="vertical" margin={{ left: 6 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
                   <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                  <YAxis type="category" dataKey="name" width={125} tick={{ fontSize: 11, fill: '#17233B' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: 12, borderColor: '#E2E8F0', fontSize: 12 }} />
-                  <Bar dataKey="students" name="Students" fill="#8B5CF6" radius={[0, 6, 6, 0]} />
+                  <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: '#17233B' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#E2E8F0', fontSize: 12 }} />
+                  <Bar dataKey="students" name="Students" fill="#8B5CF6" radius={[0, 5, 5, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -649,12 +655,12 @@ export function AcademyDashboard() {
           description="Daily academy attendance % across recorded school days"
         >
           {attendanceTrendData.length === 0 ? (
-            <div className="flex h-64 flex-col items-center justify-center text-center text-xs text-[#64748B]">
+            <div className="flex h-48 sm:h-56 flex-col items-center justify-center text-center text-xs text-[#64748B]">
               <p className="font-medium text-[#25205B]">No attendance history yet</p>
               <p className="mt-1">Daily attendance trends appear automatically once you save attendance.</p>
             </div>
           ) : (
-            <div className="h-64 w-full">
+            <div className="h-48 sm:h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={attendanceTrendData}>
                   <defs>
@@ -666,8 +672,8 @@ export function AcademyDashboard() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                   <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: 12, borderColor: '#E2E8F0', fontSize: 12 }} />
-                  <Area type="monotone" dataKey="rate" name="Attendance %" stroke="#06B6D4" strokeWidth={2.5} fill="url(#attTrendGrad)" />
+                  <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#E2E8F0', fontSize: 12 }} />
+                  <Area type="monotone" dataKey="rate" name="Attendance %" stroke="#06B6D4" strokeWidth={2} fill="url(#attTrendGrad)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -676,7 +682,7 @@ export function AcademyDashboard() {
       </div>
 
       {/* 6 Activity Sections */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3">
         {/* 1. Recent Admissions */}
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
@@ -745,7 +751,7 @@ export function AcademyDashboard() {
                 recentPayments.map((pay) => {
                   const stu = students.find((s) => s.id === pay.studentId);
                   return (
-                    <div key={pay.id} className="flex items-center justify-between px-5 py-2.5 text-xs">
+                    <div key={pay.id} className="flex items-center justify-between px-3.5 py-2 text-xs">
                       <div className="min-w-0">
                         <div className="font-semibold text-[#17233B] truncate">
                           {stu ? `${stu.firstName} ${stu.lastName}` : pay.studentId}
@@ -786,7 +792,7 @@ export function AcademyDashboard() {
                 absentStudentsToday.map(({ record, student }) => {
                   const cls = classes.find((c) => c.id === student!.classId);
                   return (
-                    <div key={record.id} className="flex items-center justify-between px-5 py-2.5 text-xs">
+                    <div key={record.id} className="flex items-center justify-between px-3.5 py-2 text-xs">
                       <div className="min-w-0">
                         <div className="font-semibold text-[#17233B] truncate">
                           {student!.firstName} {student!.lastName}
@@ -874,7 +880,7 @@ export function AcademyDashboard() {
                 recentComplaints.map((rec) => {
                   const stu = students.find((s) => s.id === rec.studentId);
                   return (
-                    <div key={rec.id} className="flex items-center justify-between px-5 py-2.5 text-xs">
+                    <div key={rec.id} className="flex items-center justify-between px-3.5 py-2 text-xs">
                       <div className="min-w-0 pr-2">
                         <div className="font-semibold text-[#17233B] truncate">{rec.title}</div>
                         <div className="text-[#64748B]">
@@ -918,7 +924,7 @@ export function AcademyDashboard() {
                 </div>
               ) : (
                 notices.map((n) => (
-                  <div key={n.id} className="px-5 py-3 text-xs">
+                  <div key={n.id} className="px-3.5 py-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-[#25205B] truncate">{n.title}</span>
                       <StatusBadge label={n.category} tone="info" />

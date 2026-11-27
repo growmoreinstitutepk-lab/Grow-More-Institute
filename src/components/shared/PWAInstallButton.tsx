@@ -26,12 +26,12 @@ export function PWAInstallButton({
         }}
         className={
           variant === 'header'
-            ? 'h-9 rounded-xl border-[#5B55F4]/30 bg-[#EEF2FF] text-xs font-semibold text-[#25205B] hover:bg-[#E0E7FF]'
+            ? 'h-8 rounded-lg border-[#4F46E5]/30 bg-[#EEF2FF] px-2 sm:px-2.5 text-xs font-semibold text-[#1E1B4B] hover:bg-[#E0E7FF]'
             : undefined
         }
       >
-        <Download className="h-3.5 w-3.5 text-[#5B55F4]" />
-        <span>Install App</span>
+        <Download className="h-3.5 w-3.5 text-[#4F46E5]" />
+        <span className={variant === 'header' ? 'hidden sm:inline' : undefined}>Install App</span>
       </Button>
     );
   }
@@ -44,10 +44,10 @@ export function PWAInstallButton({
           size={variant === 'header' ? 'sm' : 'default'}
           variant="outline"
           onClick={() => setShowIOSGuide(true)}
-          className="h-9 rounded-xl border-[#E2E8F0] text-xs font-semibold text-[#25205B]"
+          className="h-8 rounded-lg border-slate-200 px-2 sm:px-2.5 text-xs font-semibold text-[#1E1B4B]"
         >
-          <Smartphone className="h-3.5 w-3.5 text-[#5B55F4]" />
-          <span>Install App</span>
+          <Smartphone className="h-3.5 w-3.5 text-[#4F46E5]" />
+          <span className={variant === 'header' ? 'hidden sm:inline' : undefined}>Install App</span>
         </Button>
 
         {showIOSGuide && (

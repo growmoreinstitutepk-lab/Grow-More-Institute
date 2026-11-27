@@ -13,6 +13,7 @@ import {
 import { useErpStore } from '@/store/useErpStore';
 import { calculateStudentLedgerSummary } from '@/lib/accounting';
 import { getMonthStartIso, getTodayIso } from '@/lib/dateUtils';
+import { getFixedClassOrder } from '@/data/fixedClasses';
 import { exportToCsv, generateTableReportPdf } from '@/lib/exportUtils';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -216,7 +217,7 @@ export function ReportsCenterPage() {
               formatDate(e.date),
               st ? `${st.firstName} ${st.lastName}` : e.studentId,
               classes.find((c) => c.id === st?.classId)?.name ?? '',
-              e.paymentMethod ?? 'Cash / In Hand',
+              e.paymentMethod === 'Cash / In Hand' ? 'Cash' : (e.paymentMethod ?? 'Cash'),
               e.transactionRef ?? '—',
               e.collectedBy ?? '—',
               formatCurrency(e.amount, settings.currencySymbol),
@@ -304,7 +305,7 @@ export function ReportsCenterPage() {
   ]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 sm:space-y-4">
       <PageHeader
         title="Reports Center"
         description="Generate Student, Attendance, Fee, and Complaint reports with date-range filtering, print view, PDF, and CSV export."
@@ -313,18 +314,20 @@ export function ReportsCenterPage() {
           { label: 'Reports' },
         ]}
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <Button
+              size="sm"
               variant="outline"
               onClick={() => {
                 exportToCsv(`growmore_${group}_${subReport}`, reportData.headers, reportData.rows);
                 toast.success('Exported CSV report');
               }}
             >
-              <Download className="h-4 w-4" />
-              Export CSV
+              <Download className="h-3.5 w-3.5" />
+              CSV
             </Button>
             <Button
+              size="sm"
               variant="outline"
               onClick={() => {
                 generateTableReportPdf({
@@ -338,19 +341,19 @@ export function ReportsCenterPage() {
                 toast.success('Downloaded PDF report');
               }}
             >
-              <FileSpreadsheet className="h-4 w-4" />
-              Export PDF
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              PDF
             </Button>
-            <Button variant="primary" onClick={() => window.print()}>
-              <Printer className="h-4 w-4" />
-              Print Report
+            <Button size="sm" variant="primary" onClick={() => window.print()}>
+              <Printer className="h-3.5 w-3.5" />
+              Print
             </Button>
-          </>
+          </div>
         }
       />
 
       {/* 4 Essential Report Category Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 no-print">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 no-print">
         {REPORT_GROUPS.map((item) => {
           const Icon = item.icon;
           const active = group === item.id;
@@ -359,17 +362,17 @@ export function ReportsCenterPage() {
               key={item.id}
               type="button"
               onClick={() => handleSelectGroup(item.id)}
-              className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+              className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
                 active
-                  ? 'border-[#5B55F4] bg-gradient-to-br from-[#25205B] to-[#37308B] text-white shadow-md'
+                  ? 'border-[#5B55F4] bg-gradient-to-br from-[#25205B] to-[#37308B] text-white shadow-sm'
                   : 'border-[#E2E8F0] bg-white text-[#17233B] hover:border-[#5B55F4]/45'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="font-display text-sm font-bold">{item.title}</span>
-                <Icon className={`h-4 w-4 ${active ? 'text-[#67E8F9]' : 'text-[#5B55F4]'}`} />
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-display text-xs sm:text-sm font-bold truncate">{item.title}</span>
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#67E8F9]' : 'text-[#5B55F4]'}`} />
               </div>
-              <p className={`mt-1.5 text-xs ${active ? 'text-[#E0E7FF]' : 'text-[#64748B]'}`}>
+              <p className={`mt-1 text-[11px] line-clamp-2 ${active ? 'text-[#E0E7FF]' : 'text-[#64748B]'}`}>
                 {item.description}
               </p>
             </button>
@@ -379,8 +382,8 @@ export function ReportsCenterPage() {
 
       {/* Filter Bar */}
       <Card className="no-print">
-        <CardContent className="grid grid-cols-1 gap-3 pt-5 sm:grid-cols-6">
-          <div className="space-y-1 sm:col-span-2">
+        <CardContent className="grid grid-cols-2 gap-2 p-2.5 sm:p-3.5 sm:grid-cols-6">
+          <div className="space-y-1 col-span-2">
             <Label>Report View</Label>
             <Select
               value={subReport}
@@ -407,8 +410,9 @@ export function ReportsCenterPage() {
               onChange={(e) => setClassFilter(e.target.value)}
               options={[
                 { value: 'all', label: 'All Classes' },
-                ...classes
+                ...[...classes]
                   .filter((c) => campusFilter === 'all' || c.campusId === campusFilter)
+                  .sort((a, b) => getFixedClassOrder(a.id) - getFixedClassOrder(b.id))
                   .map((c) => ({ value: c.id, label: c.name })),
               ]}
             />

@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { useErpStore } from '@/store/useErpStore';
 import type { ComplaintCategory, ComplaintPriority, DisciplineRecord } from '@/types/erp';
-import { isAdminRole } from '@/lib/permissions';
+import { isAdminRole, getEffectiveAssignedClassIds } from '@/lib/permissions';
+import { getFixedClassOrder } from '@/data/fixedClasses';
 import { getTodayIso } from '@/lib/dateUtils';
 import { formatDate } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -57,15 +58,21 @@ export function DisciplinePage() {
   const selectedCampusId = useErpStore((s) => s.selectedCampusId);
   const settings = useErpStore((s) => s.settings);
 
+  const userRecord = useErpStore((s) => s.userRecord);
+  const rawStoredClasses = useErpStore((s) => s.rawStoredClasses);
+
   const addDisciplineRecord = useErpStore((s) => s.addDisciplineRecord);
   const updateComplaint = useErpStore((s) => s.updateComplaint);
   const deleteComplaint = useErpStore((s) => s.deleteComplaint);
 
   const adminMode = isAdminRole(session.role);
-  const teacherRecord = staff.find((m) => m.id === session.linkedTeacherId);
   const assignedClassSet = React.useMemo(
-    () => new Set(teacherRecord?.assignedClassIds ?? []),
-    [teacherRecord]
+    () => new Set(getEffectiveAssignedClassIds(userRecord, staff, rawStoredClasses)),
+    [userRecord, staff, rawStoredClasses]
+  );
+  const sortedClasses = React.useMemo(
+    () => [...classes].sort((a, b) => getFixedClassOrder(a.id) - getFixedClassOrder(b.id)),
+    [classes]
   );
 
   const scopedStudents = React.useMemo(() => {
@@ -260,7 +267,7 @@ export function DisciplinePage() {
   const selectedFormSection = sections.find((sec) => sec.id === selectedFormStudent?.sectionId);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 sm:space-y-4">
       <PageHeader
         title="Complaints Management"
         description="Log, prioritize, and track student discipline, attendance, homework, academic, and parent communication complaints."
@@ -269,15 +276,15 @@ export function DisciplinePage() {
           { label: 'Complaints' },
         ]}
         actions={
-          <Button variant="primary" onClick={openNewDrawer}>
-            <Plus className="h-4 w-4" />
+          <Button size="sm" variant="primary" onClick={openNewDrawer}>
+            <Plus className="h-3.5 w-3.5" />
             Add Complaint
           </Button>
         }
       />
 
       {/* Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <StatCard
           label="Total Complaints"
           value={totalCount}
@@ -314,8 +321,8 @@ export function DisciplinePage() {
 
       {/* Filters */}
       <Card>
-        <CardContent className="grid grid-cols-1 gap-3 pt-5 sm:grid-cols-5">
-          <div className="relative">
+        <CardContent className="grid grid-cols-2 gap-2 p-2.5 sm:p-3.5 sm:grid-cols-5">
+          <div className="relative col-span-2 sm:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
             <Input
               value={searchQuery}
@@ -357,7 +364,7 @@ export function DisciplinePage() {
             onChange={(e) => setClassFilter(e.target.value)}
             options={[
               { value: 'all', label: 'All Classes' },
-              ...classes
+              ...sortedClasses
                 .filter((c) => (adminMode ? selectedCampusId === 'all' || c.campusId === selectedCampusId : assignedClassSet.has(c.id)))
                 .map((c) => ({ value: c.id, label: c.name })),
             ]}
@@ -380,67 +387,51 @@ export function DisciplinePage() {
               onAction={openNewDrawer}
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Student &amp; Class</TableHead>
-                  <TableHead>Category &amp; Priority</TableHead>
-                  <TableHead>Complaint Summary &amp; Notes</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Workflow</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Mobile Complaint Cards */}
+              <div className="divide-y divide-[#E2E8F0] md:hidden">
                 {filtered.map((rec) => {
                   const stu = students.find((s) => s.id === rec.studentId);
                   const cls = classes.find((c) => c.id === stu?.classId);
                   const normStatus = normalizeComplaintStatus(rec.status);
+                  const statusLabel =
+                    normStatus === 'in_progress'
+                      ? 'In Progress'
+                      : normStatus === 'pending'
+                      ? 'Pending'
+                      : 'Resolved';
                   return (
-                    <TableRow key={rec.id}>
-                      <TableCell className="font-mono text-xs tabular-nums whitespace-nowrap">
-                        <div>{formatDate(rec.date)}</div>
-                        {rec.followUpDate && (
+                    <div key={rec.id} className="p-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#0B1736]">
+                            {rec.confidential && (
+                              <Lock className="h-3.5 w-3.5 text-[#DC2626] shrink-0" aria-label="Confidential" />
+                            )}
+                            <span className="truncate">{rec.title}</span>
+                          </div>
                           <div className="text-[11px] text-[#64748B]">
-                            Follow-up: {formatDate(rec.followUpDate)}
+                            {stu ? `${stu.firstName} ${stu.lastName}` : rec.studentId}
+                            {cls ? ` · ${cls.name}` : ''} · {formatDate(rec.date)}
                           </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-semibold text-[#0B1736]">
-                          {stu ? `${stu.firstName} ${stu.lastName}` : rec.studentId}
                         </div>
-                        <div className="text-xs text-[#64748B] tabular-nums">
-                          {cls?.name ?? '—'} {stu ? `· Roll #${stu.rollNo}` : ''}
+                        <StatusBadge label={statusLabel} />
+                      </div>
+
+                      {rec.description && (
+                        <p className="text-xs text-[#475569] line-clamp-2">{rec.description}</p>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
+                          <span>{rec.complaintCategory ?? 'Discipline'}</span>
+                          <span>·</span>
+                          <StatusBadge label={rec.priority ?? 'medium'} />
                         </div>
-                      </TableCell>
-                      <TableCell className="space-y-1">
-                        <div className="text-xs font-medium text-[#17233B]">
-                          {rec.complaintCategory ?? 'Discipline'}
-                        </div>
-                        <StatusBadge label={rec.priority ?? 'medium'} />
-                      </TableCell>
-                      <TableCell className="max-w-md">
-                        <div className="flex items-center gap-1.5 font-semibold text-sm text-[#0B1736]">
-                          {rec.confidential && (
-                            <Lock className="h-3.5 w-3.5 text-[#DC2626] shrink-0" aria-label="Confidential" />
-                          )}
-                          <span>{rec.title}</span>
-                        </div>
-                        <div className="text-xs text-[#64748B] mt-0.5">{rec.description}</div>
-                        {rec.staffNotes && (
-                          <div className="mt-1 rounded-lg bg-[#EFF6FF] px-2.5 py-1 text-[11px] text-[#1D4ED8]">
-                            Note: {rec.staffNotes} · <span className="text-[#64748B]">By {rec.recordedBy}</span>
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge label={normStatus} />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        <div className="flex items-center gap-1.5">
                           <Select
-                            className="h-8 w-32 text-xs"
+                            aria-label="Update complaint status"
+                            className="h-8 w-28 text-xs"
                             value={normStatus}
                             onChange={(e) => {
                               const next = e.target.value as 'pending' | 'in_progress' | 'resolved';
@@ -466,16 +457,122 @@ export function DisciplinePage() {
                               title="Delete Complaint"
                               onClick={() => setDeleteTarget(rec)}
                             >
-                              <Trash2 className="h-4 w-4 text-[#DC2626]" />
+                              <Trash2 className="h-3.5 w-3.5 text-[#DC2626]" />
                             </Button>
                           )}
                         </div>
-                      </TableCell>
-                    </TableRow>
+                      </div>
+                    </div>
                   );
                 })}
-              </TableBody>
-            </Table>
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Student &amp; Class</TableHead>
+                      <TableHead>Category &amp; Priority</TableHead>
+                      <TableHead>Complaint Summary &amp; Notes</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Workflow</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((rec) => {
+                      const stu = students.find((s) => s.id === rec.studentId);
+                      const cls = classes.find((c) => c.id === stu?.classId);
+                      const normStatus = normalizeComplaintStatus(rec.status);
+                      const statusLabel =
+                        normStatus === 'in_progress'
+                          ? 'In Progress'
+                          : normStatus === 'pending'
+                          ? 'Pending'
+                          : 'Resolved';
+                      return (
+                        <TableRow key={rec.id}>
+                          <TableCell className="font-mono text-xs tabular-nums whitespace-nowrap">
+                            <div>{formatDate(rec.date)}</div>
+                            {rec.followUpDate && (
+                              <div className="text-[11px] text-[#64748B]">
+                                Follow-up: {formatDate(rec.followUpDate)}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-semibold text-[#0B1736]">
+                              {stu ? `${stu.firstName} ${stu.lastName}` : rec.studentId}
+                            </div>
+                            <div className="text-xs text-[#64748B] tabular-nums">
+                              {cls?.name ?? '—'} {stu ? `· Roll #${stu.rollNo}` : ''}
+                            </div>
+                          </TableCell>
+                          <TableCell className="space-y-1">
+                            <div className="text-xs font-medium text-[#17233B]">
+                              {rec.complaintCategory ?? 'Discipline'}
+                            </div>
+                            <StatusBadge label={rec.priority ?? 'medium'} />
+                          </TableCell>
+                          <TableCell className="max-w-md">
+                            <div className="flex items-center gap-1.5 font-semibold text-sm text-[#0B1736]">
+                              {rec.confidential && (
+                                <Lock className="h-3.5 w-3.5 text-[#DC2626] shrink-0" aria-label="Confidential" />
+                              )}
+                              <span>{rec.title}</span>
+                            </div>
+                            <div className="text-xs text-[#64748B] mt-0.5">{rec.description}</div>
+                            {rec.staffNotes && (
+                              <div className="mt-1 rounded-lg bg-[#EFF6FF] px-2.5 py-1 text-[11px] text-[#1D4ED8]">
+                                Note: {rec.staffNotes} · <span className="text-[#64748B]">By {rec.recordedBy}</span>
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge label={statusLabel} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              <Select
+                                className="h-8 w-32 text-xs"
+                                value={normStatus}
+                                onChange={(e) => {
+                                  const next = e.target.value as 'pending' | 'in_progress' | 'resolved';
+                                  void updateComplaint(rec.id, { status: next })
+                                    .then(() => toast.success(`Marked complaint ${next.replace('_', ' ')}`))
+                                    .catch((err) =>
+                                      toast.error(err instanceof Error ? err.message : 'Update failed.')
+                                    );
+                                }}
+                                options={[
+                                  { value: 'pending', label: 'Pending' },
+                                  { value: 'in_progress', label: 'In Progress' },
+                                  { value: 'resolved', label: 'Resolved' },
+                                ]}
+                              />
+                              <Button size="sm" variant="outline" onClick={() => openEditDrawer(rec)}>
+                                Edit
+                              </Button>
+                              {adminMode && (
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  title="Delete Complaint"
+                                  onClick={() => setDeleteTarget(rec)}
+                                >
+                                  <Trash2 className="h-4 w-4 text-[#DC2626]" />
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

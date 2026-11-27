@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Mail, Printer, ShieldCheck, Users } from 'lucide-react';
 import { useErpStore } from '@/store/useErpStore';
 import { ASSETS } from '@/data/defaults';
-import { isAdminRole } from '@/lib/permissions';
+import { getFixedClassOrder } from '@/data/fixedClasses';
+import { isAdminRole, getEffectiveAssignedClassIds } from '@/lib/permissions';
 import { formatDate } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -19,6 +20,8 @@ export function TeacherProfilePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const session = useErpStore((s) => s.session);
+  const userRecord = useErpStore((s) => s.userRecord);
+  const rawStoredClasses = useErpStore((s) => s.rawStoredClasses);
   const staff = useErpStore((s) => s.staff);
   const campuses = useErpStore((s) => s.campuses);
   const subjects = useErpStore((s) => s.subjects);
@@ -29,7 +32,43 @@ export function TeacherProfilePage() {
 
   const adminMode = isAdminRole(session.role);
   const targetId = id ?? session.linkedTeacherId ?? '';
-  const member = staff.find((m) => m.id === targetId);
+  const existingStaff =
+    staff.find((m) => m.id === targetId) ??
+    staff.find(
+      (m) => m.email.trim().toLowerCase() === (session.email ?? '').trim().toLowerCase()
+    );
+  const effectiveAssignedIds = getEffectiveAssignedClassIds(userRecord, staff, rawStoredClasses);
+
+  const member =
+    existingStaff ??
+    (!id && userRecord
+      ? {
+          id: userRecord.uid,
+          campusId: campuses[0]?.id ?? 'camp_main',
+          employeeNo: 'GMA-TCH',
+          firstName: userRecord.name?.split(' ')[0] || session.name.split(' ')[0] || 'Teacher',
+          lastName:
+            userRecord.name?.split(' ').slice(1).join(' ') ||
+            session.name.split(' ').slice(1).join(' ') ||
+            '',
+          roleType: 'teacher' as const,
+          designation: 'Class Teacher',
+          department: 'Academics',
+          qualification: 'Faculty',
+          phone: '',
+          email: userRecord.email || session.email,
+          joiningDate: new Date().toISOString().slice(0, 10),
+          monthlySalary: 0,
+          status: 'active' as const,
+          assignedClassIds: effectiveAssignedIds,
+          assignedSectionIds: [],
+          assignedSubjectIds: [],
+          photoUrl: ASSETS.principalAvatar,
+          evaluations: [],
+          documents: [],
+        }
+      : undefined);
+
   const [sendingReset, setSendingReset] = React.useState(false);
 
   if (!member) {
@@ -37,19 +76,27 @@ export function TeacherProfilePage() {
       <EmptyState
         title="Teacher Profile Not Found"
         description="The requested teacher profile is not available or has not been linked yet."
-        actionLabel={adminMode ? 'Back to Teachers' : 'Back to Dashboard'}
-        onAction={() => navigate(adminMode ? '/teachers' : '/teacher-portal')}
+        actionLabel="Back to Dashboard"
+        onAction={() => navigate(adminMode ? '/dashboard' : '/teacher-portal')}
       />
     );
   }
 
+  const resolvedClassIds = adminMode
+    ? member.assignedClassIds
+    : effectiveAssignedIds.length > 0
+    ? effectiveAssignedIds
+    : member.assignedClassIds;
+
   const campus = campuses.find((c) => c.id === member.campusId);
-  const assignedClasses = classes.filter((c) => member.assignedClassIds.includes(c.id));
+  const assignedClasses = classes
+    .filter((c) => resolvedClassIds.includes(c.id))
+    .sort((a, b) => getFixedClassOrder(a.id) - getFixedClassOrder(b.id));
   const assignedSections = sections.filter((sec) =>
     (member.assignedSectionIds ?? []).includes(sec.id)
   );
   const assignedStudents = students.filter(
-    (s) => s.status === 'active' && member.assignedClassIds.includes(s.classId)
+    (s) => s.status === 'active' && resolvedClassIds.includes(s.classId)
   );
 
   const handlePasswordReset = async () => {
@@ -69,55 +116,55 @@ export function TeacherProfilePage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 sm:space-y-4">
       <div className="flex items-center justify-between no-print">
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => navigate(adminMode ? '/teachers' : '/teacher-portal')}
+          onClick={() => navigate(adminMode ? '/dashboard' : '/teacher-portal')}
         >
           <ArrowLeft className="h-4 w-4" />
-          {adminMode ? 'Back to Teachers' : 'Back to Teacher Dashboard'}
+          {adminMode ? 'Back to Dashboard' : 'Back to Teacher Dashboard'}
         </Button>
         <Button variant="outline" size="sm" onClick={() => window.print()}>
-          <Printer className="h-4 w-4" />
+          <Printer className="h-3.5 w-3.5" />
           Print Profile
         </Button>
       </div>
 
       {/* Navy-Purple Hero Card */}
       <Card className="overflow-hidden print-full-width">
-        <div className="bg-gradient-to-r from-[#1E1E5A] via-[#3730A3] to-[#5B55F4] px-6 py-5 text-white flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
+        <div className="bg-gradient-to-r from-[#1E1E5A] via-[#3730A3] to-[#5B55F4] px-4 py-3.5 sm:px-5 sm:py-4 text-white flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
             <img
               src={member.photoUrl || ASSETS.principalAvatar}
               alt={`${member.firstName} ${member.lastName}`}
               referrerPolicy="no-referrer"
-              className="h-16 w-16 rounded-xl border-2 border-white/20 object-cover"
+              className="h-14 w-14 rounded-xl border border-white/25 object-cover shrink-0"
             />
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-display text-xl font-bold">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-lg sm:text-xl font-bold truncate">
                   {member.firstName} {member.lastName}
                 </h1>
                 <StatusBadge label={member.status} />
               </div>
-              <div className="mt-1 text-xs text-[#CBD5E1]">
-                <span className="font-mono text-[#06B6D4]">{member.employeeNo}</span> ·{' '}
+              <div className="mt-0.5 text-[11px] sm:text-xs text-[#CBD5E1] truncate">
+                <span className="font-mono text-[#67E8F9]">{member.employeeNo}</span> ·{' '}
                 {member.designation} · {campus?.name}
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-5 text-right">
+          <div className="grid grid-cols-2 gap-4 border-t border-white/15 pt-2 sm:border-t-0 sm:pt-0 text-left sm:text-right">
             <div>
-              <div className="text-[11px] text-[#94A3B8]">Assigned Classes</div>
-              <div className="font-mono text-lg font-bold tabular-nums">
+              <div className="text-[10px] sm:text-[11px] text-[#CBD5E1]">Assigned Classes</div>
+              <div className="font-mono text-base font-bold tabular-nums">
                 {assignedClasses.length}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-[#94A3B8]">Assigned Students</div>
-              <div className="font-mono text-lg font-bold text-[#06B6D4] tabular-nums">
+              <div className="text-[10px] sm:text-[11px] text-[#CBD5E1]">Assigned Students</div>
+              <div className="font-mono text-base font-bold text-[#67E8F9] tabular-nums">
                 {assignedStudents.length}
               </div>
             </div>
@@ -229,51 +276,82 @@ export function TeacherProfilePage() {
               </div>
               <Users className="h-5 w-5 text-[#2563EB]" />
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Roll #</TableHead>
-                    <TableHead>Adm No</TableHead>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Class</TableHead>
-                    <TableHead>Father Name</TableHead>
-                    <TableHead>Contact</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {assignedStudents.length === 0 ? (
+            <CardContent className="p-0">
+              <div className="divide-y divide-[#E2E8F0] md:hidden">
+                {assignedStudents.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-xs text-[#64748B]">
+                    No active students in assigned classes yet.
+                  </div>
+                ) : (
+                  assignedStudents.map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => navigate(`/students/${st.id}`)}
+                      className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs hover:bg-[#F8FAFC] cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#0B1736] truncate">
+                          <span className="font-mono text-[#1E40AF] mr-1">#{st.rollNo}</span>
+                          {st.firstName} {st.lastName}
+                        </div>
+                        <div className="text-[11px] text-[#64748B] truncate">
+                          {classes.find((c) => c.id === st.classId)?.name} · S/O {st.guardian.fatherName}
+                        </div>
+                      </div>
+                      <span className="font-mono text-[11px] text-[#64748B] shrink-0">
+                        {st.guardian.guardianPhone}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={6} className="py-8 text-center text-xs text-[#64748B]">
-                        No active students in assigned classes yet.
-                      </TableCell>
+                      <TableHead>Roll #</TableHead>
+                      <TableHead>Adm No</TableHead>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Father Name</TableHead>
+                      <TableHead>Contact</TableHead>
                     </TableRow>
-                  ) : (
-                    assignedStudents.map((st) => (
-                      <TableRow key={st.id}>
-                        <TableCell className="font-mono text-xs font-semibold tabular-nums">
-                          #{st.rollNo}
+                  </TableHeader>
+                  <TableBody>
+                    {assignedStudents.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="py-8 text-center text-xs text-[#64748B]">
+                          No active students in assigned classes yet.
                         </TableCell>
-                        <TableCell className="font-mono text-xs">{st.admissionNo}</TableCell>
-                        <TableCell>
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/students/${st.id}`)}
-                            className="font-semibold text-[#0B1736] hover:text-[#2563EB] cursor-pointer"
-                          >
-                            {st.firstName} {st.lastName}
-                          </button>
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {classes.find((c) => c.id === st.classId)?.name}
-                        </TableCell>
-                        <TableCell className="text-xs">{st.guardian.fatherName}</TableCell>
-                        <TableCell className="font-mono text-xs">{st.guardian.guardianPhone}</TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
+                    ) : (
+                      assignedStudents.map((st) => (
+                        <TableRow key={st.id}>
+                          <TableCell className="font-mono text-xs font-semibold tabular-nums">
+                            #{st.rollNo}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">{st.admissionNo}</TableCell>
+                          <TableCell>
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/students/${st.id}`)}
+                              className="font-semibold text-[#0B1736] hover:text-[#2563EB] cursor-pointer"
+                            >
+                              {st.firstName} {st.lastName}
+                            </button>
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            {classes.find((c) => c.id === st.classId)?.name}
+                          </TableCell>
+                          <TableCell className="text-xs">{st.guardian.fatherName}</TableCell>
+                          <TableCell className="font-mono text-xs">{st.guardian.guardianPhone}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

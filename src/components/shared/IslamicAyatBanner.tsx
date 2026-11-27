@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 
 export interface QuranAyatItem {
   id: string;
@@ -74,78 +73,82 @@ export function IslamicAyatBanner({ className = '' }: { className?: string }) {
   return (
     <section
       aria-label="Daily Quranic Inspiration"
-      className={`relative overflow-hidden rounded-2xl border border-[#37308B]/20 bg-gradient-to-r from-[#25205B] via-[#312A75] to-[#37308B] px-3.5 py-3 sm:px-5 sm:py-4 text-white shadow-xs ${className}`}
+      className={`relative overflow-hidden rounded-xl border border-[#312E81]/20 bg-gradient-to-r from-[#1E1B4B] via-[#2B2670] to-[#3730A3] px-3 py-2 sm:px-4 sm:py-2.5 text-white shadow-xs ${className}`}
     >
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 text-white/5"
-        viewBox="0 0 100 100"
-        fill="none"
-      >
-        <polygon points="50,2 98,50 50,98 2,50" stroke="currentColor" strokeWidth="1.5" />
-        <polygon points="50,14 86,50 50,86 14,50" stroke="currentColor" strokeWidth="1.2" />
-        <circle cx="50" cy="50" r="22" stroke="currentColor" strokeWidth="1.2" />
-      </svg>
-
-      <div className="relative flex flex-col gap-2.5 sm:gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-2.5 text-xs">
-          <span className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-white/15 text-[#A5F3FC] shrink-0">
-            <BookOpen className="h-4 w-4" />
-          </span>
-          <div>
-            <div className="flex items-center gap-1.5 font-semibold tracking-wide text-white">
-              <Sparkles className="h-3.5 w-3.5 text-[#FBBF24]" />
-              <span>{current.surah}</span>
+      <div className="relative flex flex-col gap-1.5 md:flex-row md:items-center md:justify-between md:gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs min-w-0">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-[#A5F3FC] shrink-0">
+              <BookOpen className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1 font-semibold text-white truncate">
+                <Sparkles className="h-3 w-3 text-[#FBBF24] shrink-0" />
+                <span className="truncate">{current.surah}</span>
+              </div>
+              <div className="text-[10px] text-[#C7D2FE] truncate">{current.theme}</div>
             </div>
-            <div className="text-[11px] text-[#C4C2F0]">{current.theme}</div>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0 md:hidden">
+            <button
+              type="button"
+              onClick={handlePrev}
+              aria-label="Previous Ayat"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <span className="min-w-[32px] text-center font-mono text-[10px] text-[#C7D2FE] tabular-nums">
+              {index + 1}/{VERIFIED_AYAT_LIST.length}
+            </span>
+            <button
+              type="button"
+              onClick={handleNext}
+              aria-label="Next Ayat"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={current.id}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 text-center md:px-6"
+        <div key={current.id} className="flex-1 text-center md:px-4">
+          <p
+            dir="rtl"
+            lang="ar"
+            className="font-arabic text-base sm:text-lg font-bold leading-snug text-[#FEF3C7]"
           >
-            <p
-              dir="rtl"
-              lang="ar"
-              className="font-arabic text-lg sm:text-2xl font-bold leading-relaxed text-[#FEF3C7]"
-            >
-              {current.arabic}
-            </p>
-            <p
-              dir="rtl"
-              lang="ur"
-              className="font-urdu mt-0.5 sm:mt-1 text-xs sm:text-base text-white/95"
-            >
-              {current.urdu}
-            </p>
-          </motion.div>
-        </AnimatePresence>
+            {current.arabic}
+          </p>
+          <p
+            dir="rtl"
+            lang="ur"
+            className="font-urdu mt-0.5 text-[11px] sm:text-sm text-white/90 leading-snug"
+          >
+            {current.urdu}
+          </p>
+        </div>
 
-        <div className="flex items-center justify-end gap-1.5 shrink-0">
+        <div className="hidden md:flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={handlePrev}
             aria-label="Previous Ayat"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-3.5 w-3.5" />
           </button>
-          <span className="min-w-[40px] text-center font-mono text-[11px] text-[#C4C2F0] tabular-nums">
+          <span className="min-w-[34px] text-center font-mono text-[10px] text-[#C7D2FE] tabular-nums">
             {index + 1}/{VERIFIED_AYAT_LIST.length}
           </span>
           <button
             type="button"
             onClick={handleNext}
             aria-label="Next Ayat"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>

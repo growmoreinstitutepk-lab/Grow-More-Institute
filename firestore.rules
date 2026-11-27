@@ -230,14 +230,20 @@ service cloud.firestore {
                 && !('linkedTeacherId' in request.resource.data)
                 && (
                   !('assignedClassIds' in request.resource.data)
-                  || (request.resource.data.assignedClassIds is list && request.resource.data.assignedClassIds.size() == 0)
+                  || (
+                    request.resource.data.assignedClassIds is list
+                    && request.resource.data.assignedClassIds.size() <= 14
+                    && (
+                      request.resource.data.assignedClassIds.size() == 0
+                      || request.resource.data.assignedClassIds[0] is string
+                    )
+                  )
                 )
               )
             )
           )
         );
       allow update: if isValidId(uid)
-        && isSuperAdmin()
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.status in ['active', 'inactive']
         && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
@@ -245,14 +251,38 @@ service cloud.firestore {
         && !('loginPassword' in request.resource.data)
         && (
           (
-            request.auth.uid == uid
-            && request.resource.data.role in ['super_admin', 'academy_owner']
-            && request.resource.data.email == 'growmoreinstitute.pk@gmail.com'
+            isSuperAdmin()
+            && (
+              (
+                request.auth.uid == uid
+                && request.resource.data.role in ['super_admin', 'academy_owner']
+                && request.resource.data.email == 'growmoreinstitute.pk@gmail.com'
+              )
+              || (
+                request.auth.uid != uid
+                && request.resource.data.role == 'teacher'
+                && request.resource.data.email != 'growmoreinstitute.pk@gmail.com'
+              )
+            )
           )
           || (
-            request.auth.uid != uid
+            isSignedIn()
+            && request.auth.uid == uid
+            && request.auth.token.email == 'arslanjatt0225@gmail.com'
+            && request.auth.token.email_verified == true
+            && resource.data.role == 'teacher'
+            && resource.data.status == 'active'
             && request.resource.data.role == 'teacher'
-            && request.resource.data.email != 'growmoreinstitute.pk@gmail.com'
+            && request.resource.data.status == 'active'
+            && request.resource.data.email == resource.data.email
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedClassIds', 'updatedAt'])
+            && !('classScopeRestricted' in resource.data)
+            && !('linkedTeacherId' in resource.data)
+            && (!('assignedClassIds' in resource.data) || resource.data.assignedClassIds.size() == 0)
+            && request.resource.data.assignedClassIds is list
+            && request.resource.data.assignedClassIds.size() > 0
+            && request.resource.data.assignedClassIds.size() <= 14
+            && request.resource.data.assignedClassIds[0] is string
           )
         );
       allow delete: if isSuperAdmin() && request.auth.uid != uid;

@@ -36,6 +36,15 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_SUBJECTS,
 } from '@/data/defaults';
+import {
+  FIXED_CLASSES,
+  FIXED_CLASS_IDS,
+  FIXED_CLASS_ID_SET,
+  FIXED_DEFAULT_SECTIONS,
+  mergeFixedClassesWithFeeOverrides,
+  normalizeClassIdList,
+  resolveFixedClassId,
+} from '@/data/fixedClasses';
 import type {
   AcademicClass,
   AcademicGroup,
@@ -68,6 +77,7 @@ export interface FirestoreUserRecord {
   linkedTeacherId?: string;
   assignedClassIds?: string[];
   assignedSectionIds?: string[];
+  classScopeRestricted?: boolean;
   inviteId?: string;
 }
 
@@ -281,7 +291,7 @@ export async function resolveOrBootstrapUser(
           role: 'teacher',
           status: 'active',
           campusId: 'camp_main',
-          assignedClassIds: [],
+          assignedClassIds: [...FIXED_CLASS_IDS],
           assignedSectionIds: [],
         };
         try {
@@ -318,10 +328,31 @@ export async function resolveOrBootstrapUser(
     resolvedRole = 'teacher';
   }
 
+  // Self-heal designated teacher if previous bootstrap left assignedClassIds empty & unrestricted
+  let effectiveAssignedClasses = rawData.assignedClassIds ?? [];
+  if (
+    isDesignatedTeacher &&
+    !isOwnerEmail &&
+    effectiveAssignedClasses.length === 0 &&
+    !rawData.classScopeRestricted &&
+    !rawData.linkedTeacherId
+  ) {
+    effectiveAssignedClasses = [...FIXED_CLASS_IDS];
+    try {
+      await updateDoc(userRef, {
+        assignedClassIds: FIXED_CLASS_IDS,
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      // Keep running even if heal is deferred until next admin sync
+    }
+  }
+
   const data: FirestoreUserRecord = {
     ...rawData,
     email: rawData.email || email,
     role: resolvedRole,
+    assignedClassIds: effectiveAssignedClasses,
   };
 
   // Ensure initial settings & public branding documents exist when Super Admin logs in
@@ -337,8 +368,8 @@ export async function resolveOrBootstrapUser(
         await setDoc(settingsRef, {
           ...sanitizeForFirestore(DEFAULT_SETTINGS),
           campuses: DEFAULT_CAMPUSES,
-          classes: [],
-          sections: [],
+          classes: FIXED_CLASSES,
+          sections: FIXED_DEFAULT_SECTIONS,
           subjects: DEFAULT_SUBJECTS,
           groups: DEFAULT_GROUPS,
           academicYears: DEFAULT_ACADEMIC_YEARS,
@@ -403,6 +434,8 @@ export interface SubscriptionHandlers {
   onSettings: (docData: SettingsDocument | null) => void;
   onStudents: (items: Student[]) => void;
   onTeachers: (items: StaffMember[]) => void;
+  onUsers?: (users: FirestoreUserRecord[]) => void;
+  onUserRecordUpdate?: (userRecord: FirestoreUserRecord) => void;
   onAttendance: (items: StudentAttendanceRecord[]) => void;
   onFeeLedger: (items: FeeLedgerEntry[]) => void;
   onComplaints: (items: DisciplineRecord[]) => void;
@@ -411,18 +444,237 @@ export interface SubscriptionHandlers {
   onReady?: () => void;
 }
 
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function subscribeChunkedByClassId<T extends { id: string }>(
+  collectionName: string,
+  classIds: string[],
+  onItems: (items: T[]) => void,
+  sortFn?: (a: T, b: T) => number
+): Unsubscribe {
+  const uniqueIds = Array.from(new Set(classIds.filter(Boolean)));
+  if (uniqueIds.length === 0) {
+    onItems([]);
+    return () => undefined;
+  }
+
+  const chunks = chunkArray(uniqueIds, 10);
+  const chunkResults = new Map<number, T[]>();
+  const childUnsubs: Unsubscribe[] = [];
+
+  const emitMerged = () => {
+    const merged = new Map<string, T>();
+    for (const list of chunkResults.values()) {
+      for (const item of list) {
+        merged.set(item.id, item);
+      }
+    }
+    const out = Array.from(merged.values());
+    if (sortFn) out.sort(sortFn);
+    onItems(out);
+  };
+
+  chunks.forEach((chunk, idx) => {
+    const q = query(collection(db, collectionName), where('classId', 'in', chunk));
+    childUnsubs.push(
+      onSnapshot(
+        q,
+        (snap) => {
+          chunkResults.set(
+            idx,
+            snap.docs.map((d) => d.data() as T)
+          );
+          emitMerged();
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, collectionName)
+      )
+    );
+  });
+
+  return () => {
+    for (const u of childUnsubs) {
+      try {
+        u();
+      } catch {
+        // ignore cleanup error
+      }
+    }
+  };
+}
+
+let lastReconcilePromise: Promise<void> | null = null;
+
+/**
+ * Safely normalizes legacy custom classIds and backfills missing classId on feeLedger/complaints
+ * without deleting or overwriting any user records. Runs once per Super Admin sign-in.
+ */
+export async function reconcileLegacyRecordsInFirestore(): Promise<void> {
+  if (lastReconcilePromise) return lastReconcilePromise;
+
+  lastReconcilePromise = (async () => {
+    try {
+      const settingsRef = doc(db, 'settings', 'academy');
+      const settingsSnap = await getDoc(settingsRef);
+      const settingsData = settingsSnap.exists()
+        ? (settingsSnap.data() as SettingsDocument)
+        : null;
+      const legacyClasses = settingsData?.classes ?? [];
+      const canonicalClasses = mergeFixedClassesWithFeeOverrides(legacyClasses);
+
+      const classesNeedNormalization =
+        !settingsData ||
+        !Array.isArray(settingsData.classes) ||
+        settingsData.classes.length !== FIXED_CLASSES.length ||
+        settingsData.classes.some((c, idx) => c.id !== FIXED_CLASSES[idx]?.id);
+
+      if (settingsSnap.exists() && classesNeedNormalization) {
+        await setDoc(
+          settingsRef,
+          {
+            classes: sanitizeForFirestore(canonicalClasses),
+            sections: sanitizeForFirestore(FIXED_DEFAULT_SECTIONS),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+
+      const [studentsSnap, attendanceSnap, feeLedgerSnap, complaintsSnap, usersSnap, teachersSnap] =
+        await Promise.all([
+          getDocs(collection(db, 'students')),
+          getDocs(collection(db, 'attendance')),
+          getDocs(collection(db, 'feeLedger')),
+          getDocs(collection(db, 'complaints')),
+          getDocs(collection(db, 'users')),
+          getDocs(collection(db, 'teachers')),
+        ]);
+
+      type PendingWrite = {
+        ref: ReturnType<typeof doc>;
+        data: Record<string, unknown>;
+      };
+      const pendingWrites: PendingWrite[] = [];
+      const studentClassMap = new Map<string, string>();
+
+      for (const sDoc of studentsSnap.docs) {
+        const s = sDoc.data() as Student;
+        const resolvedClassId = resolveFixedClassId(s.classId, legacyClasses);
+        studentClassMap.set(s.id, resolvedClassId);
+        if (s.classId !== resolvedClassId) {
+          pendingWrites.push({
+            ref: sDoc.ref,
+            data: { classId: resolvedClassId, updatedAt: serverTimestamp() },
+          });
+        }
+      }
+
+      for (const aDoc of attendanceSnap.docs) {
+        const a = aDoc.data() as StudentAttendanceRecord;
+        const targetClassId =
+          studentClassMap.get(a.studentId) ?? resolveFixedClassId(a.classId, legacyClasses);
+        if (a.classId !== targetClassId) {
+          pendingWrites.push({
+            ref: aDoc.ref,
+            data: { classId: targetClassId, updatedAt: serverTimestamp() },
+          });
+        }
+      }
+
+      for (const fDoc of feeLedgerSnap.docs) {
+        const f = fDoc.data() as FeeLedgerEntry;
+        const targetClassId =
+          studentClassMap.get(f.studentId) ??
+          (f.classId ? resolveFixedClassId(f.classId, legacyClasses) : '');
+        if (targetClassId && f.classId !== targetClassId) {
+          pendingWrites.push({
+            ref: fDoc.ref,
+            data: { classId: targetClassId },
+          });
+        }
+      }
+
+      for (const cDoc of complaintsSnap.docs) {
+        const c = cDoc.data() as DisciplineRecord;
+        const targetClassId =
+          studentClassMap.get(c.studentId) ??
+          (c.classId ? resolveFixedClassId(c.classId, legacyClasses) : '');
+        if (targetClassId && c.classId !== targetClassId) {
+          pendingWrites.push({
+            ref: cDoc.ref,
+            data: { classId: targetClassId, updatedAt: serverTimestamp() },
+          });
+        }
+      }
+
+      for (const uDoc of usersSnap.docs) {
+        const u = uDoc.data() as FirestoreUserRecord;
+        if (u.role !== 'teacher') continue;
+        const existingIds = u.assignedClassIds ?? [];
+        const isDesignated = u.email?.trim().toLowerCase() === DESIGNATED_TEACHER_EMAIL;
+        let nextIds: string[] | null = null;
+        if (existingIds.length === 0 && !u.classScopeRestricted && isDesignated) {
+          nextIds = [...FIXED_CLASS_IDS];
+        } else if (existingIds.some((id) => !FIXED_CLASS_ID_SET.has(id))) {
+          nextIds = normalizeClassIdList(existingIds, legacyClasses);
+        }
+        if (nextIds) {
+          pendingWrites.push({
+            ref: uDoc.ref,
+            data: { assignedClassIds: nextIds, updatedAt: serverTimestamp() },
+          });
+        }
+      }
+
+      for (const tDoc of teachersSnap.docs) {
+        const t = tDoc.data() as StaffMember;
+        const existingIds = t.assignedClassIds ?? [];
+        if (existingIds.some((id) => !FIXED_CLASS_ID_SET.has(id))) {
+          pendingWrites.push({
+            ref: tDoc.ref,
+            data: {
+              assignedClassIds: normalizeClassIdList(existingIds, legacyClasses),
+              updatedAt: serverTimestamp(),
+            },
+          });
+        }
+      }
+
+      for (const chunk of chunkArray(pendingWrites, 400)) {
+        const batch = writeBatch(db);
+        for (const item of chunk) {
+          batch.update(item.ref, item.data);
+        }
+        await batch.commit();
+      }
+    } catch (err) {
+      console.warn('Non-blocking legacy record reconciliation note:', err);
+    }
+  })();
+
+  return lastReconcilePromise;
+}
+
 export function subscribeErpCollections(
   userRecord: FirestoreUserRecord,
   handlers: SubscriptionHandlers
 ): () => void {
   const unsubs: Unsubscribe[] = [];
+  let legacyClassesSnapshot: AcademicClass[] = [];
 
   // 1. Settings (Admins & active teachers read)
   unsubs.push(
     onSnapshot(
       doc(db, 'settings', 'academy'),
       (snap) => {
-        handlers.onSettings(snap.exists() ? (snap.data() as SettingsDocument) : null);
+        const docData = snap.exists() ? (snap.data() as SettingsDocument) : null;
+        if (docData?.classes) legacyClassesSnapshot = docData.classes;
+        handlers.onSettings(docData);
         handlers.onReady?.();
       },
       (error) => handleFirestoreError(error, OperationType.GET, 'settings/academy')
@@ -443,6 +695,8 @@ export function subscribeErpCollections(
   );
 
   if (isSuperAdminRecord(userRecord)) {
+    void reconcileLegacyRecordsInFirestore();
+
     unsubs.push(
       onSnapshot(
         collection(db, 'students'),
@@ -453,6 +707,13 @@ export function subscribeErpCollections(
         collection(db, 'teachers'),
         (snap) => handlers.onTeachers(snap.docs.map((d) => d.data() as StaffMember)),
         (error) => handleFirestoreError(error, OperationType.LIST, 'teachers')
+      ),
+      onSnapshot(
+        collection(db, 'users'),
+        (snap) => {
+          handlers.onUsers?.(snap.docs.map((d) => d.data() as FirestoreUserRecord));
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'users')
       ),
       onSnapshot(
         collection(db, 'attendance'),
@@ -484,8 +745,84 @@ export function subscribeErpCollections(
       )
     );
   } else {
-    // Active teacher: strictly scoped queries matching Firestore rules
-    const assignedIds = (userRecord.assignedClassIds ?? []).slice(0, 10);
+    // Active teacher: subscribe live to own user doc so Admin class-access edits apply instantly
+    let scopedDataUnsubs: Unsubscribe[] = [];
+    let currentScopeKey = '';
+
+    const teardownScopedListeners = () => {
+      for (const u of scopedDataUnsubs) {
+        try {
+          u();
+        } catch {
+          // ignore cleanup error
+        }
+      }
+      scopedDataUnsubs = [];
+    };
+
+    const mountScopedListeners = (rawIds: string[]) => {
+      const normalizedIds = normalizeClassIdList(rawIds, legacyClassesSnapshot);
+      const nextKey = normalizedIds.join(',');
+      if (nextKey === currentScopeKey && scopedDataUnsubs.length > 0) return;
+      currentScopeKey = nextKey;
+      teardownScopedListeners();
+
+      if (normalizedIds.length === 0) {
+        handlers.onStudents([]);
+        handlers.onAttendance([]);
+        handlers.onFeeLedger([]);
+        handlers.onComplaints([]);
+        return;
+      }
+
+      scopedDataUnsubs.push(
+        subscribeChunkedByClassId<Student>('students', normalizedIds, handlers.onStudents),
+        subscribeChunkedByClassId<StudentAttendanceRecord>(
+          'attendance',
+          normalizedIds,
+          handlers.onAttendance
+        ),
+        subscribeChunkedByClassId<FeeLedgerEntry>(
+          'feeLedger',
+          normalizedIds,
+          handlers.onFeeLedger
+        ),
+        subscribeChunkedByClassId<DisciplineRecord>(
+          'complaints',
+          normalizedIds,
+          handlers.onComplaints,
+          (a, b) => (b.date ?? '').localeCompare(a.date ?? '')
+        )
+      );
+    };
+
+    // Initial mount from resolved userRecord
+    mountScopedListeners(userRecord.assignedClassIds ?? []);
+
+    // Live listener on own /users/{uid} doc
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'users', userRecord.uid),
+        (snap) => {
+          if (!snap.exists()) return;
+          const liveUser = snap.data() as FirestoreUserRecord;
+          const normalizedAssigned = normalizeClassIdList(
+            liveUser.assignedClassIds ?? userRecord.assignedClassIds ?? [],
+            legacyClassesSnapshot
+          );
+          const mergedUser: FirestoreUserRecord = {
+            ...userRecord,
+            ...liveUser,
+            role: 'teacher',
+            assignedClassIds: normalizedAssigned,
+          };
+          handlers.onUserRecordUpdate?.(mergedUser);
+          mountScopedListeners(normalizedAssigned);
+        },
+        (error) => handleFirestoreError(error, OperationType.GET, `users/${userRecord.uid}`)
+      ),
+      () => teardownScopedListeners()
+    );
 
     // Own teacher profile
     if (userRecord.linkedTeacherId) {
@@ -508,39 +845,7 @@ export function subscribeErpCollections(
       handlers.onTeachers([]);
     }
 
-    if (assignedIds.length > 0) {
-      unsubs.push(
-        onSnapshot(
-          query(collection(db, 'students'), where('classId', 'in', assignedIds)),
-          (snap) => handlers.onStudents(snap.docs.map((d) => d.data() as Student)),
-          (error) => handleFirestoreError(error, OperationType.LIST, 'students')
-        ),
-        onSnapshot(
-          query(collection(db, 'attendance'), where('classId', 'in', assignedIds)),
-          (snap) => handlers.onAttendance(snap.docs.map((d) => d.data() as StudentAttendanceRecord)),
-          (error) => handleFirestoreError(error, OperationType.LIST, 'attendance')
-        ),
-        onSnapshot(
-          query(collection(db, 'feeLedger'), where('classId', 'in', assignedIds)),
-          (snap) => handlers.onFeeLedger(snap.docs.map((d) => d.data() as FeeLedgerEntry)),
-          (error) => handleFirestoreError(error, OperationType.LIST, 'feeLedger')
-        ),
-        onSnapshot(
-          query(collection(db, 'complaints'), where('classId', 'in', assignedIds)),
-          (snap) => {
-            const list = snap.docs.map((d) => d.data() as DisciplineRecord);
-            list.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
-            handlers.onComplaints(list);
-          },
-          (error) => handleFirestoreError(error, OperationType.LIST, 'complaints')
-        )
-      );
-    } else {
-      handlers.onStudents([]);
-      handlers.onAttendance([]);
-      handlers.onFeeLedger([]);
-      handlers.onComplaints([]);
-    }
+    handlers.onUsers?.([]);
     handlers.onAuditLogs([]);
   }
 
@@ -553,6 +858,51 @@ export function subscribeErpCollections(
       }
     }
   };
+}
+
+export async function updateTeacherUserClassAccessInFirestore(
+  uid: string,
+  assignedClassIds: string[]
+): Promise<string[]> {
+  const normalized = normalizeClassIdList(assignedClassIds);
+  const userRef = doc(db, 'users', uid);
+  try {
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) {
+      throw new Error('Teacher user account not found.');
+    }
+    const userData = snap.data() as FirestoreUserRecord;
+    const batch = writeBatch(db);
+    batch.update(userRef, {
+      assignedClassIds: normalized,
+      classScopeRestricted: true,
+      updatedAt: serverTimestamp(),
+    });
+    if (userData.linkedTeacherId) {
+      batch.set(
+        doc(db, 'teachers', userData.linkedTeacherId),
+        {
+          assignedClassIds: normalized,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
+    if (userData.email) {
+      const invId = emailToInviteId(userData.email);
+      const invSnap = await getDoc(doc(db, 'teacherInvites', invId));
+      if (invSnap.exists()) {
+        batch.update(invSnap.ref, {
+          assignedClassIds: normalized,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+    await batch.commit();
+    return normalized;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+  }
 }
 
 // ===============================================================

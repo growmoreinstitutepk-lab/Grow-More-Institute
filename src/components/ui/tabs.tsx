@@ -50,7 +50,7 @@ export function TabsList({
     <div
       role="tablist"
       className={cn(
-        'inline-flex max-w-full overflow-x-auto flex-nowrap sm:flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F3F6FC] p-1',
+        'inline-flex max-w-full overflow-x-auto flex-nowrap sm:flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5',
         className
       )}
     >
@@ -78,10 +78,10 @@ export function TabsTrigger({
       aria-selected={isActive}
       onClick={() => onSelect(value)}
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B55F4]',
+        'inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]',
         isActive
-          ? 'bg-white text-[#25205B] shadow-xs border border-[#E2E8F0]/80'
-          : 'text-[#64748B] hover:text-[#17233B]',
+          ? 'bg-white text-[#1E1B4B] shadow-xs border border-slate-200/80'
+          : 'text-[#64748B] hover:text-[#0F172A]',
         className
       )}
     >
@@ -101,5 +101,5 @@ export function TabsContent({
 }) {
   const { activeTab } = React.useContext(TabsContext);
   if (activeTab !== value) return null;
-  return <div className={cn('mt-4', className)}>{children}</div>;
+  return <div className={cn('mt-3', className)}>{children}</div>;
 }

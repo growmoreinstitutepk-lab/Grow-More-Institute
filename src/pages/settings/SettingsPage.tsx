@@ -3,6 +3,7 @@ import {
   BookOpen,
   Building2,
   CheckCircle2,
+  CheckSquare,
   CloudUpload,
   Download,
   ImagePlus,
@@ -14,11 +15,12 @@ import {
   RotateCcw,
   Save,
   ShieldCheck,
-  Sparkles,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { useErpStore } from '@/store/useErpStore';
 import { ASSETS } from '@/data/defaults';
+import { getFixedClassOrder, FIXED_CLASSES, normalizeClassIdList } from '@/data/fixedClasses';
 import {
   processAcademyLogoFile,
   uploadAcademyLogoToCloud,
@@ -32,7 +34,6 @@ import { migrateCustomRecordsToFirestore } from '@/services/firestoreErp';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { AcademyLogoMark } from '@/components/shared/AcademyLogoMark';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import { PWAInstallButton } from '@/components/shared/PWAInstallButton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,7 +41,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { Switch, Textarea } from '@/components/ui/controls';
+import { Checkbox, Switch, Textarea } from '@/components/ui/controls';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 
@@ -86,22 +87,18 @@ export function SettingsPage() {
   const session = useErpStore((s) => s.session);
   const campuses = useErpStore((s) => s.campuses);
   const classes = useErpStore((s) => s.classes);
-  const sections = useErpStore((s) => s.sections);
+  const allUsers = useErpStore((s) => s.allUsers);
   const academicYears = useErpStore((s) => s.academicYears);
   const auditLogs = useErpStore((s) => s.auditLogs);
   const notices = useErpStore((s) => s.notices);
 
   const updateSettings = useErpStore((s) => s.updateSettings);
   const updateTeacherPermissions = useErpStore((s) => s.updateTeacherPermissions);
+  const updateTeacherClassAccess = useErpStore((s) => s.updateTeacherClassAccess);
   const addCampus = useErpStore((s) => s.addCampus);
   const updateCampus = useErpStore((s) => s.updateCampus);
   const setCurrentAcademicYear = useErpStore((s) => s.setCurrentAcademicYear);
-  const addClass = useErpStore((s) => s.addClass);
   const updateClass = useErpStore((s) => s.updateClass);
-  const deleteClass = useErpStore((s) => s.deleteClass);
-  const addSection = useErpStore((s) => s.addSection);
-  const deleteSection = useErpStore((s) => s.deleteSection);
-  const createStarterClasses = useErpStore((s) => s.createStarterClasses);
   const addNotice = useErpStore((s) => s.addNotice);
   const deleteNotice = useErpStore((s) => s.deleteNotice);
 
@@ -122,14 +119,15 @@ export function SettingsPage() {
   const [processingLogo, setProcessingLogo] = React.useState(false);
   const [savingBranding, setSavingBranding] = React.useState(false);
 
-  // Add class & section state
-  const [newClassName, setNewClassName] = React.useState('');
-  const [newClassCampusId, setNewClassCampusId] = React.useState(campuses[0]?.id ?? 'camp_main');
-  const [newClassFee, setNewClassFee] = React.useState(settings.defaultMonthlyFee || 8500);
+  // Fixed classes fee & teacher class access state
+  const sortedClasses = React.useMemo(
+    () => [...classes].sort((a, b) => getFixedClassOrder(a.id) - getFixedClassOrder(b.id)),
+    [classes]
+  );
   const [classFeeDrafts, setClassFeeDrafts] = React.useState<Record<string, string>>({});
   const [savingFeeClassId, setSavingFeeClassId] = React.useState<string | null>(null);
-  const [newSectionByClass, setNewSectionByClass] = React.useState<Record<string, string>>({});
-  const [deleteClassTarget, setDeleteClassTarget] = React.useState<{ id: string; name: string } | null>(null);
+  const [teacherClassDrafts, setTeacherClassDrafts] = React.useState<Record<string, string[]>>({});
+  const [savingTeacherUid, setSavingTeacherUid] = React.useState<string | null>(null);
 
   // Campus management state
   const [newCampusName, setNewCampusName] = React.useState('');
@@ -170,6 +168,19 @@ export function SettingsPage() {
     for (const c of classes) next[c.id] = String(c.monthlyFee);
     setClassFeeDrafts(next);
   }, [classes]);
+
+  const teacherUsers = React.useMemo(
+    () => allUsers.filter((u) => u.role === 'teacher'),
+    [allUsers]
+  );
+
+  React.useEffect(() => {
+    const next: Record<string, string[]> = {};
+    for (const u of teacherUsers) {
+      next[u.uid] = normalizeClassIdList(u.assignedClassIds);
+    }
+    setTeacherClassDrafts(next);
+  }, [teacherUsers]);
 
   React.useEffect(() => {
     const next: Record<string, { name: string; phone: string; address: string }> = {};
@@ -259,39 +270,6 @@ export function SettingsPage() {
     }
   };
 
-  const handleAddClass = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newClassName.trim()) {
-      toast.error('Enter a class name.');
-      return;
-    }
-    try {
-      await addClass({
-        campusId: newClassCampusId,
-        name: newClassName.trim(),
-        order: classes.length + 1,
-        monthlyFee: Number(newClassFee) || settings.defaultMonthlyFee,
-        admissionFee: 5000,
-        testSessionFee: 1500,
-        capacity: 30,
-        groupIds: ['grp_sci_bio'],
-      });
-      toast.success(`Added class ${newClassName.trim()}`);
-      setNewClassName('');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unable to add class');
-    }
-  };
-
-  const handleCreateStarterClasses = async () => {
-    try {
-      await createStarterClasses();
-      toast.success('Starter classes (Class 9 & Class 10) added to Firebase');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unable to create starter classes');
-    }
-  };
-
   const handlePublishNotice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!noticeTitle.trim() || !noticeBody.trim()) {
@@ -360,7 +338,7 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 sm:space-y-4">
       <PageHeader
         title="Academy Settings"
         description="Configure academy branding, logo, classes & sections, default monthly fees, teacher portal permissions, notices, and Firebase backups."
@@ -369,10 +347,10 @@ export function SettingsPage() {
           { label: 'Settings' },
         ]}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <PWAInstallButton variant="card" />
-            <Button variant="outline" onClick={handleExportJson}>
-              <Download className="h-4 w-4" />
+            <Button size="sm" variant="outline" onClick={handleExportJson}>
+              <Download className="h-3.5 w-3.5" />
               Export Backup
             </Button>
           </div>
@@ -382,7 +360,7 @@ export function SettingsPage() {
       <Tabs defaultValue="academy">
         <TabsList className="w-full justify-start overflow-x-auto">
           <TabsTrigger value="academy">Academy &amp; Branding</TabsTrigger>
-          <TabsTrigger value="classes">Classes &amp; Sections</TabsTrigger>
+          <TabsTrigger value="classes">Fixed Classes &amp; Fees</TabsTrigger>
           <TabsTrigger value="fees">Fee &amp; Attendance Rules</TabsTrigger>
           <TabsTrigger value="permissions">Teacher Permissions</TabsTrigger>
           <TabsTrigger value="notices">Notices ({notices.length})</TabsTrigger>
@@ -816,199 +794,142 @@ export function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* Classes & Sections Manager */}
+        {/* 14 Fixed Classes & Tuition Fees */}
         <TabsContent value="classes" className="space-y-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle>Add New Class</CardTitle>
-                <CardDescription>Create a class and configure its standard monthly tuition fee</CardDescription>
-              </div>
-              {classes.length === 0 && (
-                <Button type="button" variant="outline" onClick={() => void handleCreateStarterClasses()}>
-                  <Sparkles className="h-4 w-4 text-[#5B55F4]" />
-                  Create Starter Classes (Class 9 &amp; 10)
-                </Button>
-              )}
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BookOpen className="h-5 w-5 text-[#4F46E5]" />
+                Fixed Academy Classes (14 Standard Classes)
+              </CardTitle>
+              <CardDescription>
+                Classes are standardized across Admin and Teacher portals (K.G, P.G, Nursery, Prep, and 1 to 10) to keep student records and attendance synchronized. Set the default monthly tuition fee for each class below.
+              </CardDescription>
             </CardHeader>
-            <CardContent>
-              <form onSubmit={handleAddClass} className="grid grid-cols-1 gap-3 sm:grid-cols-4 items-end">
-                <div className="space-y-1.5">
-                  <Label>Class Name *</Label>
-                  <Input
-                    placeholder="e.g., Class 9 (Morning)"
-                    value={newClassName}
-                    onChange={(e) => setNewClassName(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Campus</Label>
-                  <Select
-                    value={newClassCampusId}
-                    onChange={(e) => setNewClassCampusId(e.target.value)}
-                    options={campuses.map((c) => ({ value: c.id, label: c.name }))}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Monthly Fee ({settings.currencySymbol})</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={newClassFee}
-                    onChange={(e) => setNewClassFee(Number(e.target.value))}
-                  />
-                </div>
-                <Button type="submit" variant="primary">
-                  <Plus className="h-4 w-4" />
-                  Add Class
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {classes.map((cls) => {
-              const clsSections = sections.filter((s) => s.classId === cls.id);
-              const draftSec = newSectionByClass[cls.id] ?? '';
-              return (
-                <Card key={cls.id}>
-                  <CardHeader className="flex-row items-start justify-between space-y-0 pb-3">
-                    <div>
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        <BookOpen className="h-4 w-4 text-[#2563EB]" />
-                        {cls.name}
-                      </CardTitle>
-                      <CardDescription>
-                        {campuses.find((c) => c.id === cls.campusId)?.name} · Monthly Fee:{' '}
-                        {formatCurrency(cls.monthlyFee, settings.currencySymbol)}
-                      </CardDescription>
-                    </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title="Delete Class"
-                      onClick={() => setDeleteClassTarget({ id: cls.id, name: cls.name })}
-                    >
-                      <Trash2 className="h-4 w-4 text-[#DC2626]" />
-                    </Button>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Label className="text-xs whitespace-nowrap">Monthly Fee:</Label>
-                      <Input
-                        type="number"
-                        min={0}
-                        className="h-8 w-28 font-mono tabular-nums"
-                        value={classFeeDrafts[cls.id] ?? String(cls.monthlyFee)}
-                        onChange={(e) =>
-                          setClassFeeDrafts((prev) => ({
-                            ...prev,
-                            [cls.id]: e.target.value,
-                          }))
-                        }
-                      />
-                      {(() => {
-                        const draftNum = Math.max(
-                          0,
-                          Number(classFeeDrafts[cls.id] ?? cls.monthlyFee) || 0
-                        );
-                        const dirty = draftNum !== cls.monthlyFee;
-                        return (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={dirty ? 'primary' : 'outline'}
-                            disabled={!dirty || savingFeeClassId === cls.id}
-                            onClick={async () => {
-                              setSavingFeeClassId(cls.id);
-                              try {
-                                await updateClass(cls.id, { monthlyFee: draftNum });
-                                toast.success(`Updated ${cls.name} monthly fee`);
-                              } catch (err) {
-                                toast.error(
-                                  err instanceof Error ? err.message : 'Unable to update fee'
-                                );
-                              } finally {
-                                setSavingFeeClassId(null);
-                              }
-                            }}
-                          >
-                            {savingFeeClassId === cls.id ? 'Saving...' : dirty ? 'Save Fee' : 'Saved'}
-                          </Button>
-                        );
-                      })()}
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-[#64748B] mb-1.5">
-                        Sections ({clsSections.length})
+            <CardContent className="p-0">
+              <div className="divide-y divide-[#E2E8F0] md:hidden">
+                {sortedClasses.map((cls) => {
+                  const draftVal = classFeeDrafts[cls.id] ?? String(cls.monthlyFee);
+                  const draftNum = Math.max(0, Number(draftVal) || 0);
+                  const dirty = draftNum !== cls.monthlyFee;
+                  return (
+                    <div key={cls.id} className="flex items-center justify-between gap-2.5 p-3">
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#0B1736]">Class {cls.name}</div>
+                        <div className="text-[11px] text-[#64748B]">
+                          Current: {formatCurrency(cls.monthlyFee, settings.currencySymbol)}
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {clsSections.map((sec) => (
-                          <span
-                            key={sec.id}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#17233B]"
-                          >
-                            Section {sec.name}
-                            <button
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Input
+                          type="number"
+                          min={0}
+                          className="h-8 w-24 font-mono tabular-nums text-xs"
+                          value={draftVal}
+                          onChange={(e) =>
+                            setClassFeeDrafts((prev) => ({
+                              ...prev,
+                              [cls.id]: e.target.value,
+                            }))
+                          }
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={dirty ? 'primary' : 'outline'}
+                          disabled={!dirty || savingFeeClassId === cls.id}
+                          onClick={async () => {
+                            setSavingFeeClassId(cls.id);
+                            try {
+                              await updateClass(cls.id, { monthlyFee: draftNum });
+                              toast.success(`Updated Class ${cls.name} monthly fee`);
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error ? err.message : 'Unable to update fee'
+                              );
+                            } finally {
+                              setSavingFeeClassId(null);
+                            }
+                          }}
+                        >
+                          {savingFeeClassId === cls.id ? '...' : dirty ? 'Save' : 'Saved'}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Order</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Default Monthly Fee ({settings.currencySymbol})</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedClasses.map((cls) => {
+                      const draftVal = classFeeDrafts[cls.id] ?? String(cls.monthlyFee);
+                      const draftNum = Math.max(0, Number(draftVal) || 0);
+                      const dirty = draftNum !== cls.monthlyFee;
+                      return (
+                        <TableRow key={cls.id}>
+                          <TableCell className="font-mono text-xs text-[#64748B] tabular-nums">
+                            {cls.order}
+                          </TableCell>
+                          <TableCell className="font-semibold text-[#0B1736]">
+                            Class {cls.name}
+                            <div className="text-[11px] font-normal text-[#64748B]">
+                              Current: {formatCurrency(cls.monthlyFee, settings.currencySymbol)}
+                            </div>
+                          </TableCell>
+                          <TableCell className="w-48">
+                            <Input
+                              type="number"
+                              min={0}
+                              className="h-9 font-mono tabular-nums"
+                              value={draftVal}
+                              onChange={(e) =>
+                                setClassFeeDrafts((prev) => ({
+                                  ...prev,
+                                  [cls.id]: e.target.value,
+                                }))
+                              }
+                            />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
                               type="button"
+                              size="sm"
+                              variant={dirty ? 'primary' : 'outline'}
+                              disabled={!dirty || savingFeeClassId === cls.id}
                               onClick={async () => {
+                                setSavingFeeClassId(cls.id);
                                 try {
-                                  await deleteSection(sec.id);
-                                  toast.success(`Removed Section ${sec.name}`);
+                                  await updateClass(cls.id, { monthlyFee: draftNum });
+                                  toast.success(`Updated Class ${cls.name} monthly fee`);
                                 } catch (err) {
-                                  toast.error(err instanceof Error ? err.message : 'Delete failed');
+                                  toast.error(
+                                    err instanceof Error ? err.message : 'Unable to update fee'
+                                  );
+                                } finally {
+                                  setSavingFeeClassId(null);
                                 }
                               }}
-                              className="text-[#94A3B8] hover:text-[#DC2626] cursor-pointer"
-                              aria-label={`Delete Section ${sec.name}`}
                             >
-                              ×
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="New section name (e.g., C)"
-                        className="h-8 text-xs"
-                        value={draftSec}
-                        onChange={(e) =>
-                          setNewSectionByClass((prev) => ({
-                            ...prev,
-                            [cls.id]: e.target.value,
-                          }))
-                        }
-                      />
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={async () => {
-                          if (!draftSec.trim()) return;
-                          try {
-                            await addSection({
-                              classId: cls.id,
-                              campusId: cls.campusId,
-                              name: draftSec.trim(),
-                              room: `Room ${101 + sections.length}`,
-                              capacity: 30,
-                            });
-                            setNewSectionByClass((prev) => ({ ...prev, [cls.id]: '' }));
-                            toast.success(`Added Section ${draftSec.trim()} to ${cls.name}`);
-                          } catch (err) {
-                            toast.error(err instanceof Error ? err.message : 'Unable to add section');
-                          }
-                        }}
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Add Section
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                              {savingFeeClassId === cls.id ? 'Saving...' : dirty ? 'Save Fee' : 'Saved'}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Fee & Attendance Rules */}
@@ -1097,8 +1018,8 @@ export function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* Teacher Permissions */}
-        <TabsContent value="permissions">
+        {/* Teacher Permissions & Class Access */}
+        <TabsContent value="permissions" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -1132,6 +1053,128 @@ export function SettingsPage() {
                   />
                 </div>
               ))}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5 text-[#4F46E5]" />
+                Teacher Class Access (14 Fixed Classes)
+              </CardTitle>
+              <CardDescription>
+                Select which classes each registered teacher account can view and manage. Students added in those classes synchronize automatically between Admin and Teacher portals.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {teacherUsers.length === 0 ? (
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs text-[#64748B]">
+                  No teacher user documents detected yet. Once a teacher signs in with Firebase Authentication, their account appears here so you can adjust their assigned classes.
+                </div>
+              ) : (
+                teacherUsers.map((teacherUser) => {
+                  const savedIds = normalizeClassIdList(teacherUser.assignedClassIds);
+                  const draftIds = teacherClassDrafts[teacherUser.uid] ?? savedIds;
+                  const draftSet = new Set(draftIds);
+                  const isDirty =
+                    draftIds.length !== savedIds.length ||
+                    draftIds.some((id) => !savedIds.includes(id));
+
+                  return (
+                    <div
+                      key={teacherUser.uid}
+                      className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-bold text-[#0B1736]">
+                            {teacherUser.name || 'Teacher Account'}
+                          </div>
+                          <div className="font-mono text-xs text-[#64748B]">
+                            {teacherUser.email} · {draftIds.length} / {FIXED_CLASSES.length} classes selected
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setTeacherClassDrafts((prev) => ({
+                                ...prev,
+                                [teacherUser.uid]: FIXED_CLASSES.map((c) => c.id),
+                              }))
+                            }
+                          >
+                            <CheckSquare className="h-3.5 w-3.5" />
+                            Select All 14
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={isDirty ? 'primary' : 'outline'}
+                            disabled={!isDirty || savingTeacherUid === teacherUser.uid}
+                            onClick={async () => {
+                              setSavingTeacherUid(teacherUser.uid);
+                              try {
+                                await updateTeacherClassAccess(teacherUser.uid, draftIds);
+                                toast.success(
+                                  `Updated class access for ${teacherUser.email} (${draftIds.length} classes)`
+                                );
+                              } catch (err) {
+                                toast.error(
+                                  err instanceof Error ? err.message : 'Unable to save class access'
+                                );
+                              } finally {
+                                setSavingTeacherUid(null);
+                              }
+                            }}
+                          >
+                            <Save className="h-3.5 w-3.5" />
+                            {savingTeacherUid === teacherUser.uid
+                              ? 'Saving...'
+                              : isDirty
+                              ? 'Save Class Access'
+                              : 'Saved'}
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7">
+                        {FIXED_CLASSES.map((cls) => {
+                          const checked = draftSet.has(cls.id);
+                          return (
+                            <label
+                              key={cls.id}
+                              className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                                checked
+                                  ? 'border-[#4F46E5] bg-[#EEF2FF] text-[#1E1B4B]'
+                                  : 'border-[#E2E8F0] bg-white text-[#64748B] hover:bg-slate-50'
+                              }`}
+                            >
+                              <Checkbox
+                                checked={checked}
+                                onCheckedChange={(nextChecked) => {
+                                  const nextSet = new Set(draftIds);
+                                  if (nextChecked) nextSet.add(cls.id);
+                                  else nextSet.delete(cls.id);
+                                  setTeacherClassDrafts((prev) => ({
+                                    ...prev,
+                                    [teacherUser.uid]: FIXED_CLASSES.map((c) => c.id).filter((id) =>
+                                      nextSet.has(id)
+                                    ),
+                                  }));
+                                }}
+                              />
+                              <span>{cls.name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -1204,7 +1247,7 @@ export function SettingsPage() {
               ) : (
                 <div className="divide-y divide-[#E2E8F0]">
                   {notices.map((n) => (
-                    <div key={n.id} className="flex items-start justify-between gap-4 px-6 py-3.5 text-xs">
+                    <div key={n.id} className="flex items-start justify-between gap-3 px-3.5 py-2.5 sm:px-5 sm:py-3 text-xs">
                       <div className="min-w-0 space-y-1">
                         <div className="font-semibold text-sm text-[#25205B]">{n.title}</div>
                         <p className="text-[#64748B]">{n.body}</p>
@@ -1328,25 +1371,6 @@ export function SettingsPage() {
           </Card>
         </TabsContent>
       </Tabs>
-
-      <ConfirmationDialog
-        open={Boolean(deleteClassTarget)}
-        onOpenChange={(o) => !o && setDeleteClassTarget(null)}
-        title={`Delete Class ${deleteClassTarget?.name ?? ''}?`}
-        description="This removes the class and its sections from configuration."
-        confirmLabel="Delete Class"
-        destructive
-        onConfirm={async () => {
-          if (deleteClassTarget) {
-            try {
-              await deleteClass(deleteClassTarget.id);
-              toast.success(`Deleted ${deleteClassTarget.name}`);
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'Unable to delete class');
-            }
-          }
-        }}
-      />
     </div>
   );
 }

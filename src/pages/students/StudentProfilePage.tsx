@@ -119,23 +119,23 @@ export function StudentProfilePage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 sm:space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 no-print">
         <Button variant="ghost" size="sm" onClick={() => navigate('/students')}>
           <ArrowLeft className="h-4 w-4" />
           Back to Students
         </Button>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {canEditStudent && (
             <Button variant="outline" size="sm" onClick={() => openEditStudentModal(student)}>
-              <Edit3 className="h-4 w-4 text-[#5B55F4]" />
-              Edit Student
+              <Edit3 className="h-3.5 w-3.5 text-[#5B55F4]" />
+              Edit
             </Button>
           )}
           {canMarkAttendance && (
             <Button variant="outline" size="sm" onClick={() => navigate('/attendance')}>
-              <CheckSquare className="h-4 w-4 text-[#16A34A]" />
-              Take Attendance
+              <CheckSquare className="h-3.5 w-3.5 text-[#16A34A]" />
+              Attendance
             </Button>
           )}
           {canSubmitComplaints && (
@@ -144,20 +144,20 @@ export function StudentProfilePage() {
               size="sm"
               onClick={() => navigate(`/complaints?action=new&studentId=${student.id}`)}
             >
-              <MessageSquareWarning className="h-4 w-4 text-[#F59E0B]" />
-              Add Complaint
+              <MessageSquareWarning className="h-3.5 w-3.5 text-[#F59E0B]" />
+              Complaint
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={handleDownloadIdCard}>
-            <CreditCard className="h-4 w-4" />
-            ID Card PDF
+            <CreditCard className="h-3.5 w-3.5" />
+            ID Card
           </Button>
           <Button variant="outline" size="sm" onClick={handleDownloadProfilePdf}>
-            <Download className="h-4 w-4" />
-            Profile PDF
+            <Download className="h-3.5 w-3.5" />
+            PDF
           </Button>
-          <Button variant="outline" size="sm" onClick={() => window.print()}>
-            <Printer className="h-4 w-4" />
+          <Button variant="outline" size="sm" onClick={() => window.print()} className="hidden sm:inline-flex">
+            <Printer className="h-3.5 w-3.5" />
             Print
           </Button>
           {canReceiveFee && (
@@ -166,32 +166,32 @@ export function StudentProfilePage() {
               size="sm"
               onClick={() => navigate(`/cash-desk?studentId=${student.id}`)}
             >
-              <Receipt className="h-4 w-4" />
+              <Receipt className="h-3.5 w-3.5" />
               Receive Fee
             </Button>
           )}
         </div>
       </div>
 
-      {/* Student Profile Banner */}
+      {/* Compact Student Profile Banner */}
       <Card className="overflow-hidden print-full-width">
-        <div className="bg-gradient-to-r from-[#1E1E5A] via-[#3730A3] to-[#5B55F4] px-6 py-5 text-white">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
+        <div className="bg-gradient-to-r from-[#1E1E5A] via-[#3730A3] to-[#5B55F4] px-4 py-3.5 sm:px-5 sm:py-4 text-white">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
               <img
                 src={student.photoUrl}
                 alt={`${student.firstName} ${student.lastName}`}
                 referrerPolicy="no-referrer"
-                className="h-18 w-18 rounded-2xl border-2 border-white/25 object-cover bg-white"
+                className="h-14 w-14 sm:h-16 sm:w-16 rounded-xl border border-white/25 object-cover bg-white shrink-0"
               />
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="font-display text-xl font-bold tracking-tight sm:text-2xl">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight truncate">
                     {student.firstName} {student.lastName}
                   </h1>
                   <StatusBadge label={student.status} />
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[#CBD5E1]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] sm:text-xs text-[#CBD5E1]">
                   <span className="font-mono text-[#67E8F9] font-semibold">
                     Roll #{student.rollNo}
                   </span>
@@ -207,23 +207,23 @@ export function StudentProfilePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 border-t border-white/15 pt-3 sm:border-t-0 sm:pt-0 text-right">
+            <div className="grid grid-cols-3 gap-3 border-t border-white/15 pt-2.5 sm:border-t-0 sm:pt-0 text-left sm:text-right">
               <div>
-                <div className="text-[11px] text-[#CBD5E1]">Attendance</div>
-                <div className="font-mono text-lg font-bold text-[#4ADE80] tabular-nums">
+                <div className="text-[10px] sm:text-[11px] text-[#CBD5E1]">Attendance</div>
+                <div className="font-mono text-sm sm:text-base font-bold text-[#4ADE80] tabular-nums">
                   {attendanceRate}%
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-[#CBD5E1]">Monthly Fee</div>
-                <div className="font-mono text-lg font-bold text-white tabular-nums">
+                <div className="text-[10px] sm:text-[11px] text-[#CBD5E1]">Monthly Fee</div>
+                <div className="font-mono text-sm sm:text-base font-bold text-white tabular-nums">
                   {formatCurrency(monthlyFee, settings.currencySymbol)}
                 </div>
               </div>
               {canViewFees && (
                 <div>
-                  <div className="text-[11px] text-[#CBD5E1]">Fee Balance</div>
-                  <div className="font-mono text-lg font-bold text-[#67E8F9] tabular-nums">
+                  <div className="text-[10px] sm:text-[11px] text-[#CBD5E1]">Fee Balance</div>
+                  <div className="font-mono text-sm sm:text-base font-bold text-[#67E8F9] tabular-nums">
                     {formatCurrency(ledgerSummary.remainingBalance, settings.currencySymbol)}
                   </div>
                 </div>
@@ -346,39 +346,62 @@ export function StudentProfilePage() {
                 Present: {presentCount} · Absent: {absentCount} · Late: {lateCount} · Leave: {leaveCount}
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Remarks</TableHead>
-                    <TableHead>Marked By</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {attendanceRecords.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={4} className="py-8 text-center text-xs text-[#64748B]">
-                        No attendance records marked for this student yet.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    attendanceRecords.map((rec) => (
-                      <TableRow key={rec.id}>
-                        <TableCell className="font-mono text-xs tabular-nums">
+            <CardContent className="p-0">
+              <div className="divide-y divide-[#E2E8F0] md:hidden">
+                {attendanceRecords.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-xs text-[#64748B]">
+                    No attendance records marked for this student yet.
+                  </div>
+                ) : (
+                  attendanceRecords.map((rec) => (
+                    <div key={rec.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-mono font-semibold text-[#17233B] tabular-nums">
                           {formatDate(rec.date)}
+                        </div>
+                        <div className="truncate text-[11px] text-[#64748B]">
+                          {rec.remarks || `By ${rec.markedBy}`}
+                        </div>
+                      </div>
+                      <StatusBadge label={rec.status} />
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Remarks</TableHead>
+                      <TableHead>Marked By</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {attendanceRecords.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={4} className="py-8 text-center text-xs text-[#64748B]">
+                          No attendance records marked for this student yet.
                         </TableCell>
-                        <TableCell>
-                          <StatusBadge label={rec.status} />
-                        </TableCell>
-                        <TableCell className="text-xs text-[#64748B]">{rec.remarks ?? '—'}</TableCell>
-                        <TableCell className="text-xs text-[#64748B]">{rec.markedBy}</TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
+                    ) : (
+                      attendanceRecords.map((rec) => (
+                        <TableRow key={rec.id}>
+                          <TableCell className="font-mono text-xs tabular-nums">
+                            {formatDate(rec.date)}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge label={rec.status} />
+                          </TableCell>
+                          <TableCell className="text-xs text-[#64748B]">{rec.remarks ?? '—'}</TableCell>
+                          <TableCell className="text-xs text-[#64748B]">{rec.markedBy}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -386,11 +409,11 @@ export function StudentProfilePage() {
         {canViewFees && (
           <TabsContent value="fees">
             <Card>
-              <CardHeader className="flex-row items-center justify-between space-y-0">
-                <div>
+              <CardHeader className="flex-row items-center justify-between space-y-0 gap-2">
+                <div className="min-w-0">
                   <CardTitle>Fee &amp; Payment History</CardTitle>
                   <CardDescription>
-                    Billed: {formatCurrency(ledgerSummary.totalBilledFees, settings.currencySymbol)} · Prev Dues: {formatCurrency(ledgerSummary.previousOutstanding, settings.currencySymbol)} · Discounts/Waivers: {formatCurrency(ledgerSummary.discountsTotal + ledgerSummary.waiversTotal, settings.currencySymbol)} · Paid: {formatCurrency(ledgerSummary.netCashCollected, settings.currencySymbol)} · Remaining: {formatCurrency(ledgerSummary.remainingBalance, settings.currencySymbol)}
+                    Billed: {formatCurrency(ledgerSummary.totalBilledFees, settings.currencySymbol)} · Paid: {formatCurrency(ledgerSummary.netCashCollected, settings.currencySymbol)} · Remaining: {formatCurrency(ledgerSummary.remainingBalance, settings.currencySymbol)}
                   </CardDescription>
                 </div>
                 {canReceiveFee && (
@@ -403,45 +426,75 @@ export function StudentProfilePage() {
                   </Button>
                 )}
               </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Month</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead>Method / Ref</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {ledgerEntries.length === 0 ? (
+              <CardContent className="p-0">
+                <div className="divide-y divide-[#E2E8F0] md:hidden">
+                  {ledgerEntries.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-xs text-[#64748B]">
+                      No fee bills or receipts recorded yet.
+                    </div>
+                  ) : (
+                    ledgerEntries.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs ${
+                          entry.isReversed ? 'opacity-50 line-through' : ''
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[#17233B] truncate">
+                            {entry.description}
+                          </div>
+                          <div className="font-mono text-[11px] text-[#64748B]">
+                            {formatDate(entry.date)} · {entry.paymentMethod || entry.type.replace(/_/g, ' ')}
+                          </div>
+                        </div>
+                        <span className="font-mono font-bold text-[#17233B] tabular-nums shrink-0">
+                          {formatCurrency(entry.amount, settings.currencySymbol)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={6} className="py-8 text-center text-xs text-[#64748B]">
-                          No fee bills or receipts recorded yet.
-                        </TableCell>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Month</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead>Method / Ref</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
                       </TableRow>
-                    ) : (
-                      ledgerEntries.map((entry) => (
-                        <TableRow key={entry.id} className={entry.isReversed ? 'opacity-50 line-through' : ''}>
-                          <TableCell className="font-mono text-xs tabular-nums">{formatDate(entry.date)}</TableCell>
-                          <TableCell className="font-mono text-xs">{entry.billingMonth}</TableCell>
-                          <TableCell className="text-xs capitalize">{entry.type.replace(/_/g, ' ')}</TableCell>
-                          <TableCell className="text-sm">{entry.description}</TableCell>
-                          <TableCell className="font-mono text-xs text-[#64748B]">
-                            {entry.receiptNo
-                              ? `${entry.receiptNo} · ${entry.paymentMethod}${entry.transactionRef ? ` (${entry.transactionRef})` : ''}`
-                              : '—'}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-semibold tabular-nums">
-                            {formatCurrency(entry.amount, settings.currencySymbol)}
+                    </TableHeader>
+                    <TableBody>
+                      {ledgerEntries.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="py-8 text-center text-xs text-[#64748B]">
+                            No fee bills or receipts recorded yet.
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
+                      ) : (
+                        ledgerEntries.map((entry) => (
+                          <TableRow key={entry.id} className={entry.isReversed ? 'opacity-50 line-through' : ''}>
+                            <TableCell className="font-mono text-xs tabular-nums">{formatDate(entry.date)}</TableCell>
+                            <TableCell className="font-mono text-xs">{entry.billingMonth}</TableCell>
+                            <TableCell className="text-xs capitalize">{entry.type.replace(/_/g, ' ')}</TableCell>
+                            <TableCell className="text-sm">{entry.description}</TableCell>
+                            <TableCell className="font-mono text-xs text-[#64748B]">
+                              {entry.receiptNo
+                                ? `${entry.receiptNo} · ${entry.paymentMethod}${entry.transactionRef ? ` (${entry.transactionRef})` : ''}`
+                                : '—'}
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-semibold tabular-nums">
+                              {formatCurrency(entry.amount, settings.currencySymbol)}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

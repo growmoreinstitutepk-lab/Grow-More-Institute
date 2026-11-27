@@ -126,26 +126,24 @@ export function StatCard({
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white text-left shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all duration-200',
-        'hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(30,27,75,0.07)]',
-        palette.hoverBorder,
-        onClick &&
-          'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]',
+        'group relative flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200/90 bg-white text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150',
+        onClick && 'hover:border-[#4F46E5]/45 hover:shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]',
+        onClick && palette.hoverBorder,
         className
       )}
     >
-      {/* Colored top accent stripe */}
-      <div className={cn('h-1 w-full shrink-0', palette.topBar)} aria-hidden="true" />
+      {/* Slim colored top accent stripe */}
+      <div className={cn('h-0.5 w-full shrink-0', palette.topBar)} aria-hidden="true" />
 
-      <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
-        <div className="flex items-start justify-between gap-2 sm:gap-3">
+      <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-3.5">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <span className="block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#64748B] leading-snug">
+            <span className="block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-500 leading-tight truncate">
               {label}
             </span>
             <div
               className={cn(
-                'mt-1.5 font-display text-lg sm:text-[24px] font-bold tracking-tight tabular-nums leading-none',
+                'mt-1 font-display text-base sm:text-xl font-bold tracking-tight tabular-nums leading-none',
                 palette.value
               )}
             >
@@ -153,29 +151,27 @@ export function StatCard({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            {Icon && (
-              <span
-                className={cn(
-                  'inline-flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl text-white shadow-xs transition-transform duration-200 group-hover:scale-105',
-                  palette.iconBg
-                )}
-              >
-                <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-              </span>
-            )}
-          </div>
+          {Icon && (
+            <span
+              className={cn(
+                'inline-flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-white shadow-xs',
+                palette.iconBg
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          )}
         </div>
 
         {(subtext || trend) && (
-          <div className="mt-2 sm:mt-3 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#64748B]">
-            <div className="flex items-center gap-1.5 min-w-0">
-              {trend && <span className="font-semibold text-[#0F172A] tabular-nums">{trend}</span>}
+          <div className="mt-1.5 sm:mt-2 flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] text-slate-500">
+            <div className="flex items-center gap-1 min-w-0">
+              {trend && <span className="font-semibold text-slate-900 tabular-nums">{trend}</span>}
               {trend && subtext && <span aria-hidden="true">·</span>}
               {subtext && <span className="truncate">{subtext}</span>}
             </div>
             {onClick && (
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100 text-[#4F46E5]" />
+              <ArrowUpRight className="h-3 w-3 shrink-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100 text-[#4F46E5]" />
             )}
           </div>
         )}

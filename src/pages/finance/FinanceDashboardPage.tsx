@@ -28,7 +28,8 @@ import {
 } from 'recharts';
 import { useErpStore } from '@/store/useErpStore';
 import { calculateAcademyFinanceSummary, calculateStudentLedgerSummary } from '@/lib/accounting';
-import { isAdminRole } from '@/lib/permissions';
+import { isAdminRole, getEffectiveAssignedClassIds } from '@/lib/permissions';
+import { getFixedClassOrder } from '@/data/fixedClasses';
 import { exportToCsv, generateTableReportPdf } from '@/lib/exportUtils';
 import { getCurrentMonthIso, getMonthLabel, getTodayIso } from '@/lib/dateUtils';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -60,16 +61,22 @@ export function FinanceDashboardPage() {
   const otherIncome = useErpStore((s) => s.otherIncome);
   const settings = useErpStore((s) => s.settings);
 
+  const userRecord = useErpStore((s) => s.userRecord);
+  const rawStoredClasses = useErpStore((s) => s.rawStoredClasses);
+
   const updateClass = useErpStore((s) => s.updateClass);
   const addFeeCharge = useErpStore((s) => s.addFeeCharge);
   const recordWaiverOrDiscount = useErpStore((s) => s.recordWaiverOrDiscount);
 
   const adminMode = isAdminRole(session.role);
   const canReceiveFee = adminMode || settings.teacherPermissions.canReceiveFee;
-  const teacherRecord = staff.find((m) => m.id === session.linkedTeacherId);
   const assignedClassSet = React.useMemo(
-    () => new Set(teacherRecord?.assignedClassIds ?? []),
-    [teacherRecord]
+    () => new Set(getEffectiveAssignedClassIds(userRecord, staff, rawStoredClasses)),
+    [userRecord, staff, rawStoredClasses]
+  );
+  const sortedClasses = React.useMemo(
+    () => [...classes].sort((a, b) => getFixedClassOrder(a.id) - getFixedClassOrder(b.id)),
+    [classes]
   );
 
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -191,7 +198,13 @@ export function FinanceDashboardPage() {
     return studentRows.filter((row) => {
       if (classFilter !== 'all' && row.student.classId !== classFilter) return false;
       if (statusFilter !== 'all' && row.summary.displayFeeStatus !== statusFilter) return false;
-      if (methodFilter !== 'all' && row.latestMethod !== methodFilter) return false;
+      if (methodFilter !== 'all') {
+        if (methodFilter === 'Cash') {
+          if (row.latestMethod !== 'Cash' && row.latestMethod !== 'Cash / In Hand') return false;
+        } else if (row.latestMethod !== methodFilter) {
+          return false;
+        }
+      }
       if (q) {
         const fullName = `${row.student.firstName} ${row.student.lastName}`.toLowerCase();
         const match =
@@ -212,7 +225,8 @@ export function FinanceDashboardPage() {
     feeLedger
       .filter((e) => e.type === 'payment' && !e.isReversed && scopedIds.has(e.studentId))
       .forEach((e) => {
-        const method = e.paymentMethod ?? 'Cash / In Hand';
+        const rawMethod = e.paymentMethod ?? 'Cash';
+        const method = rawMethod === 'Cash / In Hand' ? 'Cash' : rawMethod;
         map.set(method, (map.get(method) ?? 0) + e.amount);
       });
     return Array.from(map.entries()).map(([name, value]) => ({ name, value }));
@@ -221,8 +235,8 @@ export function FinanceDashboardPage() {
   // Class-wise fee summary chart data
   const classChartData = React.useMemo(() => {
     const availableClasses = adminMode
-      ? classes.filter((c) => selectedCampusId === 'all' || c.campusId === selectedCampusId)
-      : classes.filter((c) => assignedClassSet.has(c.id));
+      ? sortedClasses.filter((c) => selectedCampusId === 'all' || c.campusId === selectedCampusId)
+      : sortedClasses.filter((c) => assignedClassSet.has(c.id));
 
     return availableClasses.map((cls) => {
       const clsRows = studentRows.filter((r) => r.student.classId === cls.id);
@@ -234,7 +248,7 @@ export function FinanceDashboardPage() {
         Pending: pending,
       };
     });
-  }, [classes, studentRows, adminMode, selectedCampusId, assignedClassSet]);
+  }, [sortedClasses, studentRows, adminMode, selectedCampusId, assignedClassSet]);
 
   const handleExportCsv = () => {
     exportToCsv(
@@ -284,7 +298,7 @@ export function FinanceDashboardPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 sm:space-y-4">
       <PageHeader
         title="Fee Management &amp; Student Ledger"
         description={
@@ -297,31 +311,33 @@ export function FinanceDashboardPage() {
           { label: 'Fee Management' },
         ]}
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {adminMode && (
               <>
-                <Button variant="outline" onClick={openDiscountDrawer}>
-                  <Percent className="h-4 w-4" />
-                  Apply Discount / Waiver
+                <Button size="sm" variant="outline" onClick={openDiscountDrawer}>
+                  <Percent className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Apply Discount / Waiver</span>
+                  <span className="sm:hidden">Discount</span>
                 </Button>
-                <Button variant="outline" onClick={openChargeDrawer}>
-                  <Plus className="h-4 w-4" />
-                  Add Fee / Previous Due
+                <Button size="sm" variant="outline" onClick={openChargeDrawer}>
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Add Fee / Previous Due</span>
+                  <span className="sm:hidden">Add Fee</span>
                 </Button>
               </>
             )}
             {canReceiveFee && (
-              <Button variant="primary" onClick={() => navigate('/cash-desk')}>
-                <Receipt className="h-4 w-4" />
+              <Button size="sm" variant="primary" onClick={() => navigate('/cash-desk')}>
+                <Receipt className="h-3.5 w-3.5" />
                 Receive Fee
               </Button>
             )}
-          </>
+          </div>
         }
       />
 
       {/* Primary Colorful KPIs */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 xl:grid-cols-7">
         <StatCard
           label="Monthly Expected"
           value={formatCurrency(finance.expectedMonthlyIncome, settings.currencySymbol)}
@@ -378,18 +394,18 @@ export function FinanceDashboardPage() {
 
       {/* Formula Bar */}
       <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4 text-xs">
+        <CardContent className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 text-xs">
           <div className="font-medium text-[#17233B]">
             Receivable Formula:{' '}
             <span className="font-mono text-[#2563EB]">
-              Previous Dues ({formatCurrency(finance.previousOutstandingBilled, settings.currencySymbol)}) +
-              Current Charges ({formatCurrency(finance.totalBilledIncome, settings.currencySymbol)}) −
-              Discounts &amp; Waivers ({formatCurrency(finance.totalDiscounts + finance.totalWaivers, settings.currencySymbol)}) −
-              Payments ({formatCurrency(finance.actualCashCollected, settings.currencySymbol)}) ={' '}
+              Prev Dues ({formatCurrency(finance.previousOutstandingBilled, settings.currencySymbol)}) +
+              Charges ({formatCurrency(finance.totalBilledIncome, settings.currencySymbol)}) −
+              Disc ({formatCurrency(finance.totalDiscounts + finance.totalWaivers, settings.currencySymbol)}) −
+              Paid ({formatCurrency(finance.actualCashCollected, settings.currencySymbol)}) ={' '}
               {formatCurrency(finance.totalNetReceivables, settings.currencySymbol)}
             </span>
           </div>
-          <div className="flex items-center gap-2 no-print">
+          <div className="flex items-center gap-1.5 no-print">
             <Button variant="outline" size="sm" onClick={handleExportCsv}>
               <Download className="h-3.5 w-3.5" />
               CSV
@@ -398,7 +414,7 @@ export function FinanceDashboardPage() {
               <Download className="h-3.5 w-3.5" />
               PDF
             </Button>
-            <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Button variant="outline" size="sm" onClick={() => window.print()} className="hidden sm:inline-flex">
               <Printer className="h-3.5 w-3.5" />
               Print
             </Button>
@@ -407,22 +423,22 @@ export function FinanceDashboardPage() {
       </Card>
 
       <Tabs defaultValue="ledger">
-        <TabsList className="no-print">
-          <TabsTrigger value="ledger">Student Fee Ledger ({filteredRows.length})</TabsTrigger>
-          <TabsTrigger value="analytics">Collection Charts &amp; Methods</TabsTrigger>
-          {adminMode && <TabsTrigger value="structure">Class Fee Structure</TabsTrigger>}
+        <TabsList className="w-full justify-start overflow-x-auto no-print">
+          <TabsTrigger value="ledger">Student Ledger ({filteredRows.length})</TabsTrigger>
+          <TabsTrigger value="analytics">Charts &amp; Methods</TabsTrigger>
+          {adminMode && <TabsTrigger value="structure">Class Fees</TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="ledger" className="space-y-4">
+        <TabsContent value="ledger" className="space-y-3">
           {/* Search & Filters */}
           <Card className="no-print">
-            <CardContent className="grid grid-cols-1 gap-3 pt-5 sm:grid-cols-4">
-              <div className="relative">
+            <CardContent className="grid grid-cols-2 gap-2 p-2.5 sm:p-3.5 sm:grid-cols-4">
+              <div className="relative col-span-2 sm:col-span-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search student, roll #, txn ref..."
+                  placeholder="Search student, roll #, ref..."
                   className="pl-9"
                 />
               </div>
@@ -431,7 +447,7 @@ export function FinanceDashboardPage() {
                 onChange={(e) => setClassFilter(e.target.value)}
                 options={[
                   { value: 'all', label: 'All Classes' },
-                  ...classes
+                  ...sortedClasses
                     .filter((c) => (adminMode ? selectedCampusId === 'all' || c.campusId === selectedCampusId : assignedClassSet.has(c.id)))
                     .map((c) => ({ value: c.id, label: c.name })),
                 ]}
@@ -448,11 +464,12 @@ export function FinanceDashboardPage() {
                 ]}
               />
               <Select
+                className="col-span-2 sm:col-span-1"
                 value={methodFilter}
                 onChange={(e) => setMethodFilter(e.target.value)}
                 options={[
-                  { value: 'all', label: 'All Payment Methods' },
-                  { value: 'Cash / In Hand', label: 'Cash / In Hand' },
+                  { value: 'all', label: 'All Methods' },
+                  { value: 'Cash', label: 'Cash' },
                   { value: 'JazzCash', label: 'JazzCash' },
                   { value: 'Easypaisa', label: 'Easypaisa' },
                 ]}
@@ -460,7 +477,79 @@ export function FinanceDashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="print-full-width">
+          {/* Mobile Student Fee Cards */}
+          <div className="space-y-2 md:hidden">
+            {filteredRows.length === 0 ? (
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center text-xs text-[#64748B]">
+                No student fee ledger records yet. Add students to generate fee ledgers automatically.
+              </div>
+            ) : (
+              filteredRows.map((row) => (
+                <div
+                  key={row.student.id}
+                  className="rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xs space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/students/${row.student.id}`)}
+                        className="text-left text-[13px] font-bold text-[#0B1736] hover:text-[#4F46E5] truncate block cursor-pointer"
+                      >
+                        {row.student.firstName} {row.student.lastName}
+                      </button>
+                      <div className="text-[11px] text-[#64748B]">
+                        <span className="font-mono font-semibold text-[#1E40AF]">#{row.student.rollNo}</span>
+                        {' · '}
+                        <span>{row.className}</span>
+                      </div>
+                    </div>
+                    <StatusBadge label={row.summary.displayFeeStatus} />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#F8FAFC] p-2 text-[11px]">
+                    <div>
+                      <div className="text-[10px] text-[#64748B]">Monthly</div>
+                      <div className="font-mono font-semibold tabular-nums">
+                        {formatCurrency(row.summary.currentMonthBilled, settings.currencySymbol)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#64748B]">Paid</div>
+                      <div className="font-mono font-semibold text-[#16A34A] tabular-nums">
+                        {formatCurrency(row.summary.netCashCollected, settings.currencySymbol)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#64748B]">Balance</div>
+                      <div
+                        className={`font-mono font-bold tabular-nums ${
+                          row.summary.remainingBalance > 0 ? 'text-[#DC2626]' : 'text-[#16A34A]'
+                        }`}
+                      >
+                        {formatCurrency(row.summary.remainingBalance, settings.currencySymbol)}
+                      </div>
+                    </div>
+                  </div>
+                  {canReceiveFee && (
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-[11px] text-[#64748B] truncate">
+                        {row.latestMethod !== '—' ? `${row.latestMethod}${row.latestRef ? ` (${row.latestRef})` : ''}` : 'No payments yet'}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant={row.summary.remainingBalance > 0 ? 'primary' : 'outline'}
+                        onClick={() => navigate(`/cash-desk?studentId=${row.student.id}`)}
+                      >
+                        Receive Fee
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          <Card className="hidden md:block print-full-width">
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
@@ -606,7 +695,7 @@ export function FinanceDashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle>Collections by Payment Method</CardTitle>
-              <CardDescription>Breakdown across Cash / In Hand, JazzCash, and Easypaisa</CardDescription>
+              <CardDescription>Breakdown across Cash, JazzCash, and Easypaisa</CardDescription>
             </CardHeader>
             <CardContent className="h-72 flex flex-col sm:flex-row items-center gap-4">
               {methodChartData.length === 0 ? (
@@ -671,41 +760,58 @@ export function FinanceDashboardPage() {
                   Update default monthly tuition and admission fee per class (Super Admin only). Click Save to persist changes to Firebase.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Class</TableHead>
-                      <TableHead>Campus</TableHead>
-                      <TableHead>Monthly Tuition</TableHead>
-                      <TableHead>Admission Fee</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {classes.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={5} className="py-8 text-center text-xs text-[#64748B]">
-                          No classes configured yet. Create classes in Settings → Classes &amp; Sections.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      classes.map((cls) => {
-                        const draft = classFeeDrafts[cls.id] ?? {
-                          monthlyFee: String(cls.monthlyFee),
-                          admissionFee: String(cls.admissionFee),
-                        };
-                        const monthlyNum = Math.max(0, Number(draft.monthlyFee) || 0);
-                        const admissionNum = Math.max(0, Number(draft.admissionFee) || 0);
-                        const isDirty =
-                          monthlyNum !== cls.monthlyFee || admissionNum !== cls.admissionFee;
-                        return (
-                          <TableRow key={cls.id}>
-                            <TableCell className="font-semibold text-[#0B1736]">{cls.name}</TableCell>
-                            <TableCell className="text-xs text-[#64748B]">
-                              {campuses.find((c) => c.id === cls.campusId)?.name}
-                            </TableCell>
-                            <TableCell className="w-40">
+              <CardContent className="p-0">
+                <div className="divide-y divide-[#E2E8F0] md:hidden">
+                  {sortedClasses.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-xs text-[#64748B]">
+                      No classes configured yet. Check Settings → Fixed Classes &amp; Fees.
+                    </div>
+                  ) : (
+                    sortedClasses.map((cls) => {
+                      const draft = classFeeDrafts[cls.id] ?? {
+                        monthlyFee: String(cls.monthlyFee),
+                        admissionFee: String(cls.admissionFee),
+                      };
+                      const monthlyNum = Math.max(0, Number(draft.monthlyFee) || 0);
+                      const admissionNum = Math.max(0, Number(draft.admissionFee) || 0);
+                      const isDirty =
+                        monthlyNum !== cls.monthlyFee || admissionNum !== cls.admissionFee;
+                      return (
+                        <div key={cls.id} className="p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <div className="text-xs font-bold text-[#0B1736]">{cls.name}</div>
+                              <div className="text-[11px] text-[#64748B]">
+                                {campuses.find((c) => c.id === cls.campusId)?.name}
+                              </div>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant={isDirty ? 'primary' : 'outline'}
+                              disabled={!isDirty || savingClassId === cls.id}
+                              onClick={async () => {
+                                setSavingClassId(cls.id);
+                                try {
+                                  await updateClass(cls.id, {
+                                    monthlyFee: monthlyNum,
+                                    admissionFee: admissionNum,
+                                  });
+                                  toast.success(`Saved fee structure for ${cls.name}`);
+                                } catch (err) {
+                                  toast.error(
+                                    err instanceof Error ? err.message : 'Failed to save fee structure'
+                                  );
+                                } finally {
+                                  setSavingClassId(null);
+                                }
+                              }}
+                            >
+                              {savingClassId === cls.id ? 'Saving...' : isDirty ? 'Save' : 'Saved'}
+                            </Button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1">
+                              <Label className="text-[11px]">Monthly Tuition</Label>
                               <Input
                                 type="number"
                                 min={0}
@@ -718,8 +824,9 @@ export function FinanceDashboardPage() {
                                   }))
                                 }
                               />
-                            </TableCell>
-                            <TableCell className="w-40">
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-[11px]">Admission Fee</Label>
                               <Input
                                 type="number"
                                 min={0}
@@ -732,38 +839,107 @@ export function FinanceDashboardPage() {
                                   }))
                                 }
                               />
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <Button
-                                size="sm"
-                                variant={isDirty ? 'primary' : 'outline'}
-                                disabled={!isDirty || savingClassId === cls.id}
-                                onClick={async () => {
-                                  setSavingClassId(cls.id);
-                                  try {
-                                    await updateClass(cls.id, {
-                                      monthlyFee: monthlyNum,
-                                      admissionFee: admissionNum,
-                                    });
-                                    toast.success(`Saved fee structure for ${cls.name}`);
-                                  } catch (err) {
-                                    toast.error(
-                                      err instanceof Error ? err.message : 'Failed to save fee structure'
-                                    );
-                                  } finally {
-                                    setSavingClassId(null);
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Class</TableHead>
+                        <TableHead>Campus</TableHead>
+                        <TableHead>Monthly Tuition</TableHead>
+                        <TableHead>Admission Fee</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {sortedClasses.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="py-8 text-center text-xs text-[#64748B]">
+                            No classes configured yet. Check Settings → Fixed Classes &amp; Fees.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        sortedClasses.map((cls) => {
+                          const draft = classFeeDrafts[cls.id] ?? {
+                            monthlyFee: String(cls.monthlyFee),
+                            admissionFee: String(cls.admissionFee),
+                          };
+                          const monthlyNum = Math.max(0, Number(draft.monthlyFee) || 0);
+                          const admissionNum = Math.max(0, Number(draft.admissionFee) || 0);
+                          const isDirty =
+                            monthlyNum !== cls.monthlyFee || admissionNum !== cls.admissionFee;
+                          return (
+                            <TableRow key={cls.id}>
+                              <TableCell className="font-semibold text-[#0B1736]">{cls.name}</TableCell>
+                              <TableCell className="text-xs text-[#64748B]">
+                                {campuses.find((c) => c.id === cls.campusId)?.name}
+                              </TableCell>
+                              <TableCell className="w-40">
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  className="font-mono tabular-nums"
+                                  value={draft.monthlyFee}
+                                  onChange={(e) =>
+                                    setClassFeeDrafts((prev) => ({
+                                      ...prev,
+                                      [cls.id]: { ...draft, monthlyFee: e.target.value },
+                                    }))
                                   }
-                                }}
-                              >
-                                {savingClassId === cls.id ? 'Saving...' : isDirty ? 'Save' : 'Saved'}
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
+                                />
+                              </TableCell>
+                              <TableCell className="w-40">
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  className="font-mono tabular-nums"
+                                  value={draft.admissionFee}
+                                  onChange={(e) =>
+                                    setClassFeeDrafts((prev) => ({
+                                      ...prev,
+                                      [cls.id]: { ...draft, admissionFee: e.target.value },
+                                    }))
+                                  }
+                                />
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  size="sm"
+                                  variant={isDirty ? 'primary' : 'outline'}
+                                  disabled={!isDirty || savingClassId === cls.id}
+                                  onClick={async () => {
+                                    setSavingClassId(cls.id);
+                                    try {
+                                      await updateClass(cls.id, {
+                                        monthlyFee: monthlyNum,
+                                        admissionFee: admissionNum,
+                                      });
+                                      toast.success(`Saved fee structure for ${cls.name}`);
+                                    } catch (err) {
+                                      toast.error(
+                                        err instanceof Error ? err.message : 'Failed to save fee structure'
+                                      );
+                                    } finally {
+                                      setSavingClassId(null);
+                                    }
+                                  }}
+                                >
+                                  {savingClassId === cls.id ? 'Saving...' : isDirty ? 'Save' : 'Saved'}
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

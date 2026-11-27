@@ -20,7 +20,8 @@ import type { Student, StudentStatus } from '@/types/erp';
 import { calculateStudentLedgerSummary } from '@/lib/accounting';
 import { exportToCsv } from '@/lib/exportUtils';
 import { getCurrentMonthIso, getMonthLabel } from '@/lib/dateUtils';
-import { isAdminRole } from '@/lib/permissions';
+import { getFixedClassOrder } from '@/data/fixedClasses';
+import { getEffectiveAssignedClassIds, isAdminRole } from '@/lib/permissions';
 import { formatCurrency } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { DataTable } from '@/components/shared/DataTable';
@@ -37,8 +38,8 @@ export function StudentsDirectoryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const session = useErpStore((s) => s.session);
+  const userRecord = useErpStore((s) => s.userRecord);
   const selectedCampusId = useErpStore((s) => s.selectedCampusId);
-  const campuses = useErpStore((s) => s.campuses);
   const classes = useErpStore((s) => s.classes);
   const sections = useErpStore((s) => s.sections);
   const staff = useErpStore((s) => s.staff);
@@ -58,17 +59,15 @@ export function StudentsDirectoryPage() {
   const canViewFees = adminMode || perms.canViewFees;
   const canReceiveFee = adminMode || perms.canReceiveFee;
 
-  const teacherRecord = staff.find((m) => m.id === session.linkedTeacherId);
   const assignedClassIds = React.useMemo(
-    () => new Set(teacherRecord?.assignedClassIds ?? []),
-    [teacherRecord]
+    () => new Set(getEffectiveAssignedClassIds(userRecord, staff, classes)),
+    [userRecord, staff, classes]
   );
 
   // View toggle & shared persistent filters across Grid / List view
   const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [classFilter, setClassFilter] = React.useState('all');
-  const [sectionFilter, setSectionFilter] = React.useState('all');
   const [statusFilter, setStatusFilter] = React.useState<'all' | StudentStatus>('all');
   const [feeFilter, setFeeFilter] = React.useState<string>('all');
   const [sortBy, setSortBy] = React.useState<'roll' | 'name' | 'balance'>('roll');
@@ -78,12 +77,10 @@ export function StudentsDirectoryPage() {
   const currentMonthLabel = getMonthLabel(getCurrentMonthIso());
 
   const availableClasses = React.useMemo(() => {
-    return classes.filter((c) => {
-      if (!adminMode && !assignedClassIds.has(c.id)) return false;
-      if (selectedCampusId !== 'all' && c.campusId !== selectedCampusId) return false;
-      return true;
-    });
-  }, [classes, adminMode, assignedClassIds, selectedCampusId]);
+    return classes
+      .filter((c) => adminMode || assignedClassIds.has(c.id))
+      .sort((a, b) => getFixedClassOrder(a.id) - getFixedClassOrder(b.id));
+  }, [classes, adminMode, assignedClassIds]);
 
   React.useEffect(() => {
     if (searchParams.get('action') === 'add' && canAdd) {
@@ -99,7 +96,6 @@ export function StudentsDirectoryPage() {
         if (!adminMode && !assignedClassIds.has(s.classId)) return false;
         if (selectedCampusId !== 'all' && s.campusId !== selectedCampusId) return false;
         if (classFilter !== 'all' && s.classId !== classFilter) return false;
-        if (sectionFilter !== 'all' && s.sectionId !== sectionFilter) return false;
         if (statusFilter !== 'all' && s.status !== statusFilter) return false;
         return true;
       })
@@ -136,6 +132,7 @@ export function StudentsDirectoryPage() {
           s.admissionNo.toLowerCase().includes(q) ||
           s.guardian.fatherName.toLowerCase().includes(q) ||
           s.guardian.guardianPhone.toLowerCase().includes(q) ||
+          item.className.toLowerCase().includes(q) ||
           String(s.rollNo) === q
         );
       })
@@ -148,9 +145,8 @@ export function StudentsDirectoryPage() {
         if (sortBy === 'balance') {
           return b.summary.remainingBalance - a.summary.remainingBalance;
         }
-        if (a.student.classId !== b.student.classId) {
-          return a.student.classId.localeCompare(b.student.classId);
-        }
+        const classDiff = getFixedClassOrder(a.student.classId) - getFixedClassOrder(b.student.classId);
+        if (classDiff !== 0) return classDiff;
         return a.student.rollNo - b.student.rollNo;
       });
   }, [
@@ -159,7 +155,6 @@ export function StudentsDirectoryPage() {
     assignedClassIds,
     selectedCampusId,
     classFilter,
-    sectionFilter,
     statusFilter,
     feeFilter,
     searchQuery,
@@ -374,7 +369,7 @@ export function StudentsDirectoryPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 sm:space-y-4">
       <PageHeader
         title="Students Directory"
         description={
@@ -384,46 +379,47 @@ export function StudentsDirectoryPage() {
         }
         breadcrumbs={[{ label: adminMode ? 'Super Admin' : 'Teacher Portal' }, { label: 'Students' }]}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {/* Grid / List View Switcher */}
-            <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-white p-0.5 no-print">
+            <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-0.5 no-print">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'grid'
                     ? 'bg-[#1E1B4B] text-white'
                     : 'text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
-                Grid View
+                Grid
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'list'
                     ? 'bg-[#1E1B4B] text-white'
                     : 'text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
-                List View
+                List
               </button>
             </div>
 
-            <Button variant="outline" onClick={handleExportCsv}>
-              <Download className="h-4 w-4" />
-              Export CSV
+            <Button size="sm" variant="outline" onClick={handleExportCsv}>
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Export CSV</span>
+              <span className="sm:hidden">CSV</span>
             </Button>
-            <Button variant="outline" onClick={() => window.print()}>
-              <Printer className="h-4 w-4" />
+            <Button size="sm" variant="outline" onClick={() => window.print()} className="hidden sm:inline-flex">
+              <Printer className="h-3.5 w-3.5" />
               Print
             </Button>
             {canAdd && (
-              <Button variant="primary" onClick={openAddStudentModal}>
-                <Plus className="h-4 w-4" />
+              <Button size="sm" variant="primary" onClick={openAddStudentModal}>
+                <Plus className="h-3.5 w-3.5" />
                 Add Student
               </Button>
             )}
@@ -432,13 +428,13 @@ export function StudentsDirectoryPage() {
       />
 
       {/* Shared Search + Filter + Sort Bar */}
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-3.5 shadow-xs no-print">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 rounded-xl border border-[#E2E8F0] bg-white p-2.5 sm:p-3 shadow-xs no-print">
         <div className="relative col-span-2 sm:flex-1 sm:min-w-[200px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search name, roll #, admission #, phone..."
+            placeholder="Search name, father name, roll #, class..."
             className="pl-9"
           />
         </div>
@@ -446,29 +442,13 @@ export function StudentsDirectoryPage() {
           <Select
             aria-label="Filter Class"
             value={classFilter}
-            onChange={(e) => {
-              setClassFilter(e.target.value);
-              setSectionFilter('all');
-            }}
+            onChange={(e) => setClassFilter(e.target.value)}
             options={[
               { value: 'all', label: 'All Classes' },
               ...availableClasses.map((c) => ({
                 value: c.id,
-                label: `${c.name} (${campuses.find((cp) => cp.id === c.campusId)?.code ?? ''})`,
+                label: c.name,
               })),
-            ]}
-          />
-        </div>
-        <div className="w-full sm:w-40">
-          <Select
-            aria-label="Filter Section"
-            value={sectionFilter}
-            onChange={(e) => setSectionFilter(e.target.value)}
-            options={[
-              { value: 'all', label: 'All Sections' },
-              ...sections
-                .filter((s) => classFilter === 'all' || s.classId === classFilter)
-                .map((s) => ({ value: s.id, label: s.name })),
             ]}
           />
         </div>
@@ -527,38 +507,38 @@ export function StudentsDirectoryPage() {
       ) : viewMode === 'grid' ? (
         /* GRID VIEW */
         enrichedStudents.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-10 text-center text-sm text-[#64748B]">
+          <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center text-xs text-[#64748B]">
             No students match the selected search or filter criteria.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2.5 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {enrichedStudents.map(({ student: s, className, sectionName, summary, attRate, monthlyFee }) => (
               <div
                 key={s.id}
                 onClick={() => navigate(`/students/${s.id}`)}
-                className="group flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-[#2563EB]/50 hover:shadow-md cursor-pointer"
+                className="group flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xs transition-all duration-150 hover:border-[#4F46E5]/45 hover:shadow-sm cursor-pointer"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <img
                         src={s.photoUrl}
                         alt={`${s.firstName} ${s.lastName}`}
                         referrerPolicy="no-referrer"
-                        className="h-12 w-12 rounded-xl border border-[#E2E8F0] object-cover shrink-0 bg-[#F8FAFC]"
+                        className="h-10 w-10 rounded-lg border border-[#E2E8F0] object-cover shrink-0 bg-[#F8FAFC]"
                       />
                       <div className="min-w-0">
-                        <h3 className="font-display text-sm font-bold text-[#0B1736] truncate group-hover:text-[#2563EB]">
+                        <h3 className="font-display text-[13px] font-bold text-[#0B1736] truncate group-hover:text-[#4F46E5]">
                           {s.firstName} {s.lastName}
                         </h3>
-                        <div className="text-xs text-[#64748B] truncate">
+                        <div className="text-[11px] text-[#64748B] truncate">
                           S/O {s.guardian.fatherName}
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5">
-                          <span className="rounded-md bg-[#EFF6FF] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1E40AF] tabular-nums">
-                            Roll #{s.rollNo}
+                          <span className="rounded bg-[#EFF6FF] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1E40AF] tabular-nums">
+                            #{s.rollNo}
                           </span>
-                          <span className="font-mono text-[10px] text-[#64748B]">
+                          <span className="font-mono text-[10px] text-[#64748B] truncate">
                             {s.admissionNo}
                           </span>
                         </div>
@@ -567,16 +547,16 @@ export function StudentsDirectoryPage() {
                     <StatusBadge label={s.status} />
                   </div>
 
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#F8FAFC] p-2.5 text-xs">
-                    <div>
-                      <div className="text-[10px] text-[#64748B]">Class &amp; Section</div>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-lg bg-[#F8FAFC] p-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-[#64748B]">Class</div>
                       <div className="font-semibold text-[#17233B] truncate">{className}</div>
-                      <div className="text-[11px] text-[#64748B] truncate">{sectionName}</div>
+                      <div className="text-[10px] text-[#64748B] truncate">{sectionName}</div>
                     </div>
                     <div>
                       <div className="text-[10px] text-[#64748B]">Attendance</div>
                       <div
-                        className={`font-mono text-sm font-bold tabular-nums ${
+                        className={`font-mono text-xs font-bold tabular-nums ${
                           attRate >= 85
                             ? 'text-[#16A34A]'
                             : attRate >= 70
@@ -586,22 +566,22 @@ export function StudentsDirectoryPage() {
                       >
                         {attRate}%
                       </div>
-                      <div className="text-[11px] text-[#64748B] truncate">{currentMonthLabel}</div>
+                      <div className="text-[10px] text-[#64748B] truncate">{currentMonthLabel}</div>
                     </div>
                   </div>
 
-                  <div className="mt-2.5 flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#64748B]">
-                      <Phone className="h-3 w-3 text-[#2563EB]" />
+                  <div className="mt-2 flex items-center justify-between text-xs gap-2">
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#64748B] truncate">
+                      <Phone className="h-3 w-3 text-[#2563EB] shrink-0" />
                       {s.guardian.guardianPhone}
                     </span>
                     {canViewFees && <StatusBadge label={summary.displayFeeStatus} />}
                   </div>
 
                   {canViewFees && (
-                    <div className="mt-2 flex items-center justify-between border-t border-[#F1F5F9] pt-2 text-xs">
+                    <div className="mt-2 flex items-center justify-between border-t border-[#F1F5F9] pt-1.5 text-[11px]">
                       <span className="text-[#64748B]">
-                        Monthly: {formatCurrency(monthlyFee, settings.currencySymbol)}
+                        Fee: {formatCurrency(monthlyFee, settings.currencySymbol)}
                       </span>
                       <span
                         className={`font-mono font-bold tabular-nums ${
@@ -617,7 +597,7 @@ export function StudentsDirectoryPage() {
                 </div>
 
                 <div
-                  className="mt-3 flex items-center justify-end gap-1 border-t border-[#E2E8F0] pt-2.5 no-print"
+                  className="mt-2.5 flex items-center justify-end gap-1 border-t border-[#E2E8F0] pt-2 no-print"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <Button
@@ -660,14 +640,95 @@ export function StudentsDirectoryPage() {
           </div>
         )
       ) : (
-        /* LIST VIEW */
-        <DataTable
-          data={enrichedStudents}
-          columns={columns}
-          onRowClick={(row) => navigate(`/students/${row.student.id}`)}
-          hideSearch
-          pageSize={15}
-        />
+        /* LIST VIEW: Compact mobile cards + Full Desktop DataTable */
+        <>
+          <div className="space-y-2 md:hidden">
+            {enrichedStudents.length === 0 ? (
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center text-xs text-[#64748B]">
+                No students match the selected search or filter criteria.
+              </div>
+            ) : (
+              enrichedStudents.map(({ student: s, className, summary }) => (
+                <div
+                  key={s.id}
+                  onClick={() => navigate(`/students/${s.id}`)}
+                  className="rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xs active:bg-[#F8FAFC] cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={s.photoUrl}
+                        alt={`${s.firstName} ${s.lastName}`}
+                        referrerPolicy="no-referrer"
+                        className="h-9 w-9 rounded-lg border border-[#E2E8F0] object-cover shrink-0 bg-[#F8FAFC]"
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-[13px] font-bold text-[#0B1736]">
+                          {s.firstName} {s.lastName}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
+                          <span className="font-mono font-semibold text-[#1E40AF]">#{s.rollNo}</span>
+                          <span>·</span>
+                          <span className="truncate">{className}</span>
+                        </div>
+                      </div>
+                    </div>
+                    {canViewFees ? (
+                      <StatusBadge label={summary.displayFeeStatus} />
+                    ) : (
+                      <StatusBadge label={s.status} />
+                    )}
+                  </div>
+
+                  <div
+                    className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                      {canViewFees
+                        ? summary.remainingBalance > 0
+                          ? `Due: ${formatCurrency(summary.remainingBalance, settings.currencySymbol)}`
+                          : 'Fee Cleared'
+                        : s.guardian.guardianPhone}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {canEdit && (
+                        <Button size="icon" variant="ghost" title="Edit" onClick={() => openEditStudentModal(s)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {canReceiveFee && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => navigate(`/cash-desk?studentId=${s.id}`)}
+                        >
+                          <Receipt className="h-3.5 w-3.5 text-[#16A34A]" />
+                          Fee
+                        </Button>
+                      )}
+                      {adminMode && (
+                        <Button size="icon" variant="ghost" title="Delete" onClick={() => setDeleteTarget(s)}>
+                          <Trash2 className="h-3.5 w-3.5 text-[#DC2626]" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block">
+            <DataTable
+              data={enrichedStudents}
+              columns={columns}
+              onRowClick={(row) => navigate(`/students/${row.student.id}`)}
+              hideSearch
+              pageSize={15}
+            />
+          </div>
+        </>
       )}
 
       {/* Delete Confirmation Dialog */}

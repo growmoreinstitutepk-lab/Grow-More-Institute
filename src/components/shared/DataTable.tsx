@@ -76,17 +76,17 @@ export function DataTable<TData>({
   }, [rowSelection, data, onSelectedRowsChange, table]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E2E8F0]/90 bg-white shadow-[0_2px_10px_rgba(23,35,59,0.03)]">
+    <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       {(!hideSearch || toolbarExtra) && (
-        <div className="flex flex-col gap-3 border-b border-[#E2E8F0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between no-print">
+        <div className="flex flex-col gap-2.5 border-b border-slate-200 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between no-print">
           {!hideSearch && (
             <div className="relative w-full sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 value={globalFilter}
                 onChange={(e) => setGlobalFilter(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="pl-9"
+                className="pl-8"
               />
             </div>
           )}
@@ -95,17 +95,17 @@ export function DataTable<TData>({
       )}
 
       {loading ? (
-        <div className="space-y-2 p-4">
+        <div className="space-y-2 p-3">
           {Array.from({ length: 5 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-10 w-full" />
+            <Skeleton key={idx} className="h-9 w-full" />
           ))}
         </div>
       ) : table.getRowModel().rows.length === 0 ? (
-        <div className="p-4">
+        <div className="p-3">
           <EmptyState title={emptyTitle} description={emptyDescription} />
         </div>
       ) : (
-        <div className="max-h-[600px] overflow-auto">
+        <div className="max-h-[560px] overflow-auto">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
@@ -119,13 +119,13 @@ export function DataTable<TData>({
                           <button
                             type="button"
                             onClick={header.column.getToggleSortingHandler()}
-                            className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider font-semibold text-[#64748B] hover:text-[#25205B] cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-semibold text-slate-500 hover:text-[#1E1B4B] cursor-pointer"
                           >
                             {flexRender(header.column.columnDef.header, header.getContext())}
                             {sorted === 'asc' ? (
-                              <ArrowUp className="h-3.5 w-3.5 text-[#5B55F4]" />
+                              <ArrowUp className="h-3 w-3 text-[#4F46E5]" />
                             ) : sorted === 'desc' ? (
-                              <ArrowDown className="h-3.5 w-3.5 text-[#5B55F4]" />
+                              <ArrowDown className="h-3 w-3 text-[#4F46E5]" />
                             ) : (
                               <ArrowUpDown className="h-3 w-3 opacity-50" />
                             )}
@@ -158,7 +158,7 @@ export function DataTable<TData>({
         </div>
       )}
 
-      <div className="flex flex-col items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC]/60 px-4 py-3 text-xs text-[#64748B] sm:flex-row no-print">
+      <div className="flex flex-col items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-500 sm:flex-row no-print">
         <div className="tabular-nums">
           Showing {table.getRowModel().rows.length} of {table.getFilteredRowModel().rows.length} records
         </div>
@@ -173,7 +173,7 @@ export function DataTable<TData>({
             <ChevronLeft className="h-3.5 w-3.5" />
             Prev
           </Button>
-          <span className="px-2 tabular-nums font-semibold text-[#25205B]">
+          <span className="px-2 tabular-nums font-semibold text-[#1E1B4B]">
             Page {table.getState().pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}
           </span>
           <Button

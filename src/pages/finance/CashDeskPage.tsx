@@ -4,9 +4,9 @@ import { Download, Printer, Receipt, RotateCcw, Search } from 'lucide-react';
 import { useErpStore } from '@/store/useErpStore';
 import type { FeeLedgerEntry, PaymentMethod } from '@/types/erp';
 import { calculateStudentLedgerSummary } from '@/lib/accounting';
-import { isAdminRole } from '@/lib/permissions';
+import { getEffectiveAssignedClassIds, isAdminRole } from '@/lib/permissions';
 import { generateFeeReceiptPdf } from '@/lib/exportUtils';
-import { getCurrentMonthIso, getMonthLabel, getRecentMonthOptions } from '@/lib/dateUtils';
+import { getCurrentMonthIso, getMonthLabel, getRecentMonthOptions, getTodayIso } from '@/lib/dateUtils';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -22,7 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { toast } from 'sonner';
 
 const ALLOWED_METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'Cash / In Hand', label: 'Cash / In Hand' },
+  { value: 'Cash', label: 'Cash' },
   { value: 'JazzCash', label: 'JazzCash' },
   { value: 'Easypaisa', label: 'Easypaisa' },
 ];
@@ -38,16 +38,16 @@ export function CashDeskPage() {
   const feeLedger = useErpStore((s) => s.feeLedger);
   const settings = useErpStore((s) => s.settings);
   const session = useErpStore((s) => s.session);
+  const userRecord = useErpStore((s) => s.userRecord);
 
   const recordFeePayment = useErpStore((s) => s.recordFeePayment);
   const recordWaiverOrDiscount = useErpStore((s) => s.recordWaiverOrDiscount);
   const reverseLedgerEntry = useErpStore((s) => s.reverseLedgerEntry);
 
   const adminMode = isAdminRole(session.role);
-  const teacherRecord = staff.find((m) => m.id === session.linkedTeacherId);
   const assignedClassSet = React.useMemo(
-    () => new Set(teacherRecord?.assignedClassIds ?? []),
-    [teacherRecord]
+    () => new Set(getEffectiveAssignedClassIds(userRecord, staff, classes)),
+    [userRecord, staff, classes]
   );
 
   const scopedStudents = React.useMemo(() => {
@@ -97,10 +97,12 @@ export function CashDeskPage() {
 
   const [payAmount, setPayAmount] = React.useState<number>(ledgerSummary.remainingBalance);
   const [applyAdvance, setApplyAdvance] = React.useState<number>(0);
-  const [payMethod, setPayMethod] = React.useState<PaymentMethod>('Cash / In Hand');
+  const [payMethod, setPayMethod] = React.useState<PaymentMethod>('Cash');
+  const [paymentDate, setPaymentDate] = React.useState<string>(getTodayIso);
   const [transactionRef, setTransactionRef] = React.useState('');
   const [feeMonth, setFeeMonth] = React.useState(currentMonthIso);
   const [payDesc, setPayDesc] = React.useState(() => `${getMonthLabel(currentMonthIso)} Fee Payment`);
+  const [remarks, setRemarks] = React.useState('');
 
   // Admin-only Waiver / Discount quick inputs
   const [waiverAmount, setWaiverAmount] = React.useState<number>(0);
@@ -115,6 +117,7 @@ export function CashDeskPage() {
     setPayAmount(ledgerSummary.remainingBalance);
     setApplyAdvance(0);
     setTransactionRef('');
+    setRemarks('');
   }, [selectedStudentId, ledgerSummary.remainingBalance]);
 
   const matchingStudents = React.useMemo(() => {
@@ -161,6 +164,8 @@ export function CashDeskPage() {
         campusId: selectedStudent.campusId,
         amount: payAmount,
         method: payMethod,
+        paymentDate,
+        remarks: remarks.trim() || undefined,
         transactionRef: isDigitalWallet ? transactionRef.trim() : undefined,
         billingMonth: feeMonth,
         description: payDesc.trim() || `Fee Payment (${feeMonth})`,
@@ -170,6 +175,7 @@ export function CashDeskPage() {
 
       setLastReceipt(receiptEntry);
       setTransactionRef('');
+      setRemarks('');
       toast.success(`Payment received (${receiptEntry.receiptNo})`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to record fee payment.');
@@ -239,27 +245,27 @@ export function CashDeskPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 sm:space-y-4">
       <PageHeader
         title="Fee Collection &amp; Receipt Desk"
-        description="Search students by Name, Roll #, or Admission #; accept Cash / In Hand, JazzCash, or Easypaisa; and issue official receipts."
+        description="Search students by Name, Roll #, or Admission #; accept Cash, JazzCash, or Easypaisa; and issue official receipts."
         breadcrumbs={[{ label: 'Fee Management' }, { label: 'Receive Fee' }]}
         actions={
-          <Button variant="outline" onClick={() => window.print()}>
-            <Printer className="h-4 w-4" />
+          <Button size="sm" variant="outline" onClick={() => window.print()}>
+            <Printer className="h-3.5 w-3.5" />
             Print Receipt
           </Button>
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-3.5 sm:gap-4 lg:grid-cols-12">
         {/* Left Column: Student Search & Selection */}
         <Card className="lg:col-span-4 no-print">
           <CardHeader>
             <CardTitle>1. Select Student</CardTitle>
             <CardDescription>Search by Name, Roll #, or Admission #</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-2.5">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
               <Input
@@ -269,7 +275,7 @@ export function CashDeskPage() {
                 className="pl-9"
               />
             </div>
-            <div className="max-h-[460px] space-y-1.5 overflow-y-auto pr-1">
+            <div className="max-h-[240px] lg:max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
               {matchingStudents.length === 0 ? (
                 <div className="py-8 text-center text-xs text-[#64748B]">
                   No active students available.
@@ -317,23 +323,23 @@ export function CashDeskPage() {
         </Card>
 
         {/* Right Column: Payment Collection + Instant Receipt */}
-        <div className="lg:col-span-8 space-y-5">
+        <div className="lg:col-span-8 space-y-3.5 sm:space-y-4">
           {selectedStudent && (
             <>
               <Card className="no-print">
-                <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <div>
-                    <CardTitle>
+                <CardHeader className="flex-row items-center justify-between space-y-0 gap-2">
+                  <div className="min-w-0">
+                    <CardTitle className="truncate">
                       {selectedStudent.firstName} {selectedStudent.lastName} · Roll #{selectedStudent.rollNo}
                     </CardTitle>
-                    <CardDescription>
+                    <CardDescription className="truncate">
                       {selectedClass?.name} · Adm #{selectedStudent.admissionNo} · Father: {selectedStudent.guardian.fatherName}
                     </CardDescription>
                   </div>
                   <StatusBadge label={ledgerSummary.displayFeeStatus} />
                 </CardHeader>
-                <CardContent className="space-y-5">
-                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 sm:grid-cols-5 text-xs">
+                <CardContent className="space-y-3.5">
+                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 sm:p-3 sm:grid-cols-5 text-xs">
                     <div>
                       <div className="text-[#64748B]">Monthly Fee</div>
                       <div className="mt-0.5 font-mono font-bold tabular-nums">
@@ -437,7 +443,18 @@ export function CashDeskPage() {
                       />
                     </div>
 
-                    {isDigitalWallet ? (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cashdesk-paydate">Payment Date</Label>
+                      <Input
+                        id="cashdesk-paydate"
+                        type="date"
+                        value={paymentDate}
+                        onChange={(e) => setPaymentDate(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    {isDigitalWallet && (
                       <div className="space-y-1.5">
                         <Label>{payMethod} Transaction / Reference ID *</Label>
                         <Input
@@ -447,19 +464,22 @@ export function CashDeskPage() {
                           required
                         />
                       </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <Label>Receipt Narration</Label>
-                        <Input value={payDesc} onChange={(e) => setPayDesc(e.target.value)} />
-                      </div>
                     )}
 
-                    {isDigitalWallet && (
-                      <div className="space-y-1.5 sm:col-span-2">
-                        <Label>Receipt Narration</Label>
-                        <Input value={payDesc} onChange={(e) => setPayDesc(e.target.value)} />
-                      </div>
-                    )}
+                    <div className="space-y-1.5">
+                      <Label>Receipt Narration</Label>
+                      <Input value={payDesc} onChange={(e) => setPayDesc(e.target.value)} />
+                    </div>
+
+                    <div className={`space-y-1.5 ${isDigitalWallet ? '' : 'sm:col-span-2'}`}>
+                      <Label htmlFor="cashdesk-remarks">Optional Remarks</Label>
+                      <Input
+                        id="cashdesk-remarks"
+                        placeholder="e.g., Received from father, partial installment note..."
+                        value={remarks}
+                        onChange={(e) => setRemarks(e.target.value)}
+                      />
+                    </div>
 
                     {ledgerSummary.advanceCreditAvailable > 0 && (
                       <div className="space-y-1.5 sm:col-span-2">
@@ -640,83 +660,133 @@ export function CashDeskPage() {
           <div>
             <CardTitle>Recent Receipts &amp; Method Summary</CardTitle>
             <CardDescription>
-              Cash / In Hand: {formatCurrency(totalCashInHand, settings.currencySymbol)} · JazzCash:{' '}
+              Cash: {formatCurrency(totalCashInHand, settings.currencySymbol)} · JazzCash:{' '}
               {formatCurrency(totalJazzCash, settings.currencySymbol)} · Easypaisa:{' '}
               {formatCurrency(totalEasypaisa, settings.currencySymbol)}
             </CardDescription>
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Receipt #</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Student</TableHead>
-                <TableHead>Method &amp; Ref</TableHead>
-                <TableHead>Collector</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-                {adminMode && <TableHead className="text-right">Correction</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentPayments.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={adminMode ? 7 : 6} className="py-8 text-center text-xs text-[#64748B]">
-                    No fee receipts recorded yet. Confirm a payment above to generate an official receipt.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                recentPayments.slice(0, 12).map((entry) => {
-                  const stu = students.find((s) => s.id === entry.studentId);
-                  return (
-                    <TableRow
-                      key={entry.id}
-                      className={entry.isReversed ? 'opacity-50 line-through' : ''}
-                    >
-                      <TableCell className="font-mono text-xs font-semibold">
-                        {entry.receiptNo}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs tabular-nums">
-                        {formatDate(entry.date)}
-                      </TableCell>
-                      <TableCell>
+          <div className="divide-y divide-[#E2E8F0] md:hidden">
+            {recentPayments.length === 0 ? (
+              <div className="px-4 py-6 text-center text-xs text-[#64748B]">
+                No fee receipts recorded yet. Confirm a payment above to generate an official receipt.
+              </div>
+            ) : (
+              recentPayments.slice(0, 12).map((entry) => {
+                const stu = students.find((s) => s.id === entry.studentId);
+                return (
+                  <div
+                    key={entry.id}
+                    className={`p-3 space-y-1.5 text-xs ${
+                      entry.isReversed ? 'opacity-50 line-through' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#0B1736] truncate">
                         {stu ? `${stu.firstName} ${stu.lastName}` : entry.studentId}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        <div>{entry.paymentMethod}</div>
-                        {entry.transactionRef && (
-                          <div className="font-mono text-[11px] text-[#2563EB]">
-                            {entry.transactionRef}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-[#64748B]">{entry.collectedBy}</TableCell>
-                      <TableCell className="text-right font-mono font-bold text-[#16A34A] tabular-nums">
+                      </span>
+                      <span className="font-mono font-bold text-[#16A34A] tabular-nums shrink-0">
                         {formatCurrency(entry.amount, settings.currencySymbol)}
-                      </TableCell>
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                      <span className="font-mono">
+                        {entry.receiptNo} · {formatDate(entry.date)} · {entry.paymentMethod}
+                      </span>
                       {adminMode && (
-                        <TableCell className="text-right">
-                          {!entry.isReversed ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setReverseTarget(entry)}
-                            >
-                              <RotateCcw className="h-3.5 w-3.5 text-[#DC2626]" />
-                              Reverse
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-[#DC2626]">Reversed</span>
+                        !entry.isReversed ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setReverseTarget(entry)}
+                            className="h-7 px-2"
+                          >
+                            <RotateCcw className="h-3 w-3 text-[#DC2626]" />
+                            Reverse
+                          </Button>
+                        ) : (
+                          <span className="text-[#DC2626]">Reversed</span>
+                        )
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Receipt #</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Student</TableHead>
+                  <TableHead>Method &amp; Ref</TableHead>
+                  <TableHead>Collector</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  {adminMode && <TableHead className="text-right">Correction</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentPayments.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={adminMode ? 7 : 6} className="py-8 text-center text-xs text-[#64748B]">
+                      No fee receipts recorded yet. Confirm a payment above to generate an official receipt.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  recentPayments.slice(0, 12).map((entry) => {
+                    const stu = students.find((s) => s.id === entry.studentId);
+                    return (
+                      <TableRow
+                        key={entry.id}
+                        className={entry.isReversed ? 'opacity-50 line-through' : ''}
+                      >
+                        <TableCell className="font-mono text-xs font-semibold">
+                          {entry.receiptNo}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {formatDate(entry.date)}
+                        </TableCell>
+                        <TableCell>
+                          {stu ? `${stu.firstName} ${stu.lastName}` : entry.studentId}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          <div>{entry.paymentMethod}</div>
+                          {entry.transactionRef && (
+                            <div className="font-mono text-[11px] text-[#2563EB]">
+                              {entry.transactionRef}
+                            </div>
                           )}
                         </TableCell>
-                      )}
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
+                        <TableCell className="text-xs text-[#64748B]">{entry.collectedBy}</TableCell>
+                        <TableCell className="text-right font-mono font-bold text-[#16A34A] tabular-nums">
+                          {formatCurrency(entry.amount, settings.currencySymbol)}
+                        </TableCell>
+                        {adminMode && (
+                          <TableCell className="text-right">
+                            {!entry.isReversed ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setReverseTarget(entry)}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5 text-[#DC2626]" />
+                                Reverse
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-[#DC2626]">Reversed</span>
+                            )}
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 

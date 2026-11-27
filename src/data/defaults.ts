@@ -1,3 +1,4 @@
+import { FIXED_CLASSES, FIXED_DEFAULT_SECTIONS } from '@/data/fixedClasses';
 import type {
   AcademicClass,
   AcademicGroup,
@@ -168,35 +169,7 @@ export function createStarterClassesTemplate(): {
   classes: AcademicClass[];
   sections: ClassSection[];
 } {
-  const classes: AcademicClass[] = [
-    {
-      id: 'cls_9',
-      campusId: 'camp_main',
-      name: 'Class 9',
-      order: 1,
-      monthlyFee: 8500,
-      admissionFee: 5000,
-      testSessionFee: 1500,
-      capacity: 30,
-      groupIds: ['grp_bio', 'grp_cs'],
-    },
-    {
-      id: 'cls_10',
-      campusId: 'camp_main',
-      name: 'Class 10',
-      order: 2,
-      monthlyFee: 9500,
-      admissionFee: 5000,
-      testSessionFee: 1500,
-      capacity: 30,
-      groupIds: ['grp_bio', 'grp_cs'],
-    },
-  ];
-  const sections: ClassSection[] = [
-    { id: 'sec_9_a', classId: 'cls_9', campusId: 'camp_main', name: 'Section A', room: 'Room 101', capacity: 30 },
-    { id: 'sec_10_a', classId: 'cls_10', campusId: 'camp_main', name: 'Section A', room: 'Room 102', capacity: 30 },
-  ];
-  return { classes, sections };
+  return { classes: FIXED_CLASSES, sections: FIXED_DEFAULT_SECTIONS };
 }
 
 export function createCleanAcademyState(): ErpAppState {
@@ -221,8 +194,8 @@ export function createCleanAcademyState(): ErpAppState {
     campuses: DEFAULT_CAMPUSES,
     academicYears: DEFAULT_ACADEMIC_YEARS,
     groups: DEFAULT_GROUPS,
-    classes: [],
-    sections: [],
+    classes: FIXED_CLASSES,
+    sections: FIXED_DEFAULT_SECTIONS,
     subjects: DEFAULT_SUBJECTS,
     timetable: [],
     holidays: [],
