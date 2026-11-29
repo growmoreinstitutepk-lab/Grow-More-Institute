@@ -210,7 +210,7 @@ export function StudentsDirectoryPage() {
       accessorFn: (r) => r.student.rollNo,
       cell: ({ row }) => (
         <div>
-          <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-lg bg-[#EFF6FF] px-2 font-mono text-xs font-bold text-[#1E40AF] tabular-nums">
+          <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-lg bg-[#E0F2FE] px-2 font-mono text-xs font-bold text-[#0369A1] tabular-nums">
             #{row.original.student.rollNo}
           </span>
           <div className="mt-0.5 font-mono text-[10px] text-[#64748B]">
@@ -381,14 +381,14 @@ export function StudentsDirectoryPage() {
         actions={
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {/* Grid / List View Switcher */}
-            <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-0.5 no-print">
+            <div className="inline-flex rounded-lg border border-[#C7D2FE]/70 bg-[#EEF2FF]/50 p-0.5 no-print">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
                   viewMode === 'grid'
-                    ? 'bg-[#1E1B4B] text-white'
-                    : 'text-[#64748B] hover:text-[#0F172A]'
+                    ? 'bg-gradient-to-r from-[#4F46E5] to-[#0EA5E9] text-white shadow-xs'
+                    : 'text-[#475569] hover:text-[#1E1B4B]'
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -397,10 +397,10 @@ export function StudentsDirectoryPage() {
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
                   viewMode === 'list'
-                    ? 'bg-[#1E1B4B] text-white'
-                    : 'text-[#64748B] hover:text-[#0F172A]'
+                    ? 'bg-gradient-to-r from-[#4F46E5] to-[#0EA5E9] text-white shadow-xs'
+                    : 'text-[#475569] hover:text-[#1E1B4B]'
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
@@ -428,7 +428,7 @@ export function StudentsDirectoryPage() {
       />
 
       {/* Shared Search + Filter + Sort Bar */}
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 rounded-xl border border-[#E2E8F0] bg-white p-2.5 sm:p-3 shadow-xs no-print">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 rounded-xl border border-[#E0E7FF] bg-white p-2.5 sm:p-3 shadow-[0_2px_10px_rgba(79,70,229,0.04)] no-print">
         <div className="relative col-span-2 sm:flex-1 sm:min-w-[200px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
           <Input
@@ -516,7 +516,7 @@ export function StudentsDirectoryPage() {
               <div
                 key={s.id}
                 onClick={() => navigate(`/students/${s.id}`)}
-                className="group flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xs transition-all duration-150 hover:border-[#4F46E5]/45 hover:shadow-sm cursor-pointer"
+                className="group flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-[#4F46E5]/50 hover:shadow-[0_6px_18px_rgba(79,70,229,0.09)] cursor-pointer"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -525,17 +525,17 @@ export function StudentsDirectoryPage() {
                         src={s.photoUrl}
                         alt={`${s.firstName} ${s.lastName}`}
                         referrerPolicy="no-referrer"
-                        className="h-10 w-10 rounded-lg border border-[#E2E8F0] object-cover shrink-0 bg-[#F8FAFC]"
+                        className="h-10 w-10 rounded-lg border border-[#C7D2FE] ring-2 ring-[#EEF2FF] object-cover shrink-0 bg-[#F8FAFC]"
                       />
                       <div className="min-w-0">
-                        <h3 className="font-display text-[13px] font-bold text-[#0B1736] truncate group-hover:text-[#4F46E5]">
+                        <h3 className="font-display text-[13px] font-bold text-[#0F172A] truncate group-hover:text-[#4F46E5]">
                           {s.firstName} {s.lastName}
                         </h3>
                         <div className="text-[11px] text-[#64748B] truncate">
                           S/O {s.guardian.fatherName}
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5">
-                          <span className="rounded bg-[#EFF6FF] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1E40AF] tabular-nums">
+                          <span className="rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0369A1] tabular-nums">
                             #{s.rollNo}
                           </span>
                           <span className="font-mono text-[10px] text-[#64748B] truncate">
@@ -547,26 +547,40 @@ export function StudentsDirectoryPage() {
                     <StatusBadge label={s.status} />
                   </div>
 
-                  <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-lg bg-[#F8FAFC] p-2 text-xs">
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-lg border border-[#E0E7FF]/70 bg-gradient-to-r from-[#F0F9FF] via-[#F8FAFC] to-[#EEF2FF]/75 p-2 text-xs">
                     <div className="min-w-0">
                       <div className="text-[10px] text-[#64748B]">Class</div>
-                      <div className="font-semibold text-[#17233B] truncate">{className}</div>
+                      <div className="font-semibold text-[#1E1B4B] truncate">{className}</div>
                       <div className="text-[10px] text-[#64748B] truncate">{sectionName}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#64748B]">Attendance</div>
+                      <div className="flex items-center justify-between text-[10px] text-[#64748B]">
+                        <span>Attendance</span>
+                        <span className="truncate">{currentMonthLabel.split(' ')[0]}</span>
+                      </div>
                       <div
                         className={`font-mono text-xs font-bold tabular-nums ${
                           attRate >= 85
-                            ? 'text-[#16A34A]'
+                            ? 'text-[#10B981]'
                             : attRate >= 70
-                            ? 'text-[#D97706]'
-                            : 'text-[#DC2626]'
+                            ? 'text-[#F97316]'
+                            : 'text-[#E11D48]'
                         }`}
                       >
                         {attRate}%
                       </div>
-                      <div className="text-[10px] text-[#64748B] truncate">{currentMonthLabel}</div>
+                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/90">
+                        <div
+                          className={`h-full rounded-full ${
+                            attRate >= 85
+                              ? 'bg-[#10B981]'
+                              : attRate >= 70
+                              ? 'bg-[#F97316]'
+                              : 'bg-[#E11D48]'
+                          }`}
+                          style={{ width: `${attRate}%` }}
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -652,7 +666,7 @@ export function StudentsDirectoryPage() {
                 <div
                   key={s.id}
                   onClick={() => navigate(`/students/${s.id}`)}
-                  className="rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xs active:bg-[#F8FAFC] cursor-pointer"
+                  className="rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xs hover:border-[#4F46E5]/40 active:bg-[#F8FAFC] cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -660,14 +674,14 @@ export function StudentsDirectoryPage() {
                         src={s.photoUrl}
                         alt={`${s.firstName} ${s.lastName}`}
                         referrerPolicy="no-referrer"
-                        className="h-9 w-9 rounded-lg border border-[#E2E8F0] object-cover shrink-0 bg-[#F8FAFC]"
+                        className="h-9 w-9 rounded-lg border border-[#C7D2FE] ring-1 ring-[#EEF2FF] object-cover shrink-0 bg-[#F8FAFC]"
                       />
                       <div className="min-w-0">
-                        <div className="truncate text-[13px] font-bold text-[#0B1736]">
+                        <div className="truncate text-[13px] font-bold text-[#0F172A]">
                           {s.firstName} {s.lastName}
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
-                          <span className="font-mono font-semibold text-[#1E40AF]">#{s.rollNo}</span>
+                          <span className="font-mono font-semibold text-[#0369A1]">#{s.rollNo}</span>
                           <span>·</span>
                           <span className="truncate">{className}</span>
                         </div>

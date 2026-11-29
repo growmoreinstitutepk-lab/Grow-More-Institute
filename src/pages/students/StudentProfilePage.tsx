@@ -175,7 +175,7 @@ export function StudentProfilePage() {
 
       {/* Compact Student Profile Banner */}
       <Card className="overflow-hidden print-full-width">
-        <div className="bg-gradient-to-r from-[#1E1E5A] via-[#3730A3] to-[#5B55F4] px-4 py-3.5 sm:px-5 sm:py-4 text-white">
+        <div className="bg-gradient-to-r from-[#312E81] via-[#4F46E5] to-[#0EA5E9] px-4 py-3.5 sm:px-5 sm:py-4 text-white">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <img

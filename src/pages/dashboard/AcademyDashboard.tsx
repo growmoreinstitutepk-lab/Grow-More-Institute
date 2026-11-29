@@ -300,109 +300,97 @@ export function AcademyDashboard() {
     [disciplineRecords, scopedStudentIds]
   );
 
+  const collectionPct =
+    finance.expectedMonthlyIncome > 0
+      ? Math.min(100, Math.round((finance.actualCashCollected / finance.expectedMonthlyIncome) * 100))
+      : 0;
+
+  const activeStudentsPct =
+    scopedStudents.length > 0
+      ? Math.round((activeStudents.length / scopedStudents.length) * 100)
+      : 0;
+
   const quickActions = [
     {
       label: 'Add Student',
       subtitle: 'Enroll new student',
       icon: UserPlus,
-      iconBg: 'bg-[#3B82F6]',
+      iconBg: 'bg-gradient-to-br from-[#0284C7] to-[#38BDF8]',
+      cardBg: 'border-[#BAE6FD]/80 bg-gradient-to-br from-[#F0F9FF] to-white hover:border-[#0EA5E9]',
       onClick: () => openAddStudentModal(),
     },
     {
       label: 'Take Attendance',
       subtitle: 'Daily roll call register',
       icon: CheckSquare,
-      iconBg: 'bg-[#8B5CF6]',
+      iconBg: 'bg-gradient-to-br from-[#6D28D9] to-[#8B5CF6]',
+      cardBg: 'border-[#DDD6FE]/80 bg-gradient-to-br from-[#F5F3FF] to-white hover:border-[#8B5CF6]',
       onClick: () => navigate('/attendance'),
     },
     {
       label: 'Receive Fee',
       subtitle: 'Cash · JazzCash · Easypaisa',
       icon: Receipt,
-      iconBg: 'bg-[#F59E0B]',
+      iconBg: 'bg-gradient-to-br from-[#EA580C] to-[#F97316]',
+      cardBg: 'border-[#FED7AA]/80 bg-gradient-to-br from-[#FFF7ED] to-white hover:border-[#F97316]',
       onClick: () => navigate('/cash-desk'),
     },
     {
       label: 'Add Complaint',
       subtitle: 'Log student note',
       icon: MessageSquareWarning,
-      iconBg: 'bg-[#10B981]',
+      iconBg: 'bg-gradient-to-br from-[#059669] to-[#10B981]',
+      cardBg: 'border-[#A7F3D0]/80 bg-gradient-to-br from-[#ECFDF5] to-white hover:border-[#10B981]',
       onClick: () => navigate('/complaints?action=new'),
     },
     {
       label: 'Reports',
       subtitle: 'Export & summaries',
       icon: BarChart3,
-      iconBg: 'bg-[#06B6D4]',
+      iconBg: 'bg-gradient-to-br from-[#4F46E5] to-[#6366F1]',
+      cardBg: 'border-[#C7D2FE]/80 bg-gradient-to-br from-[#EEF2FF] to-white hover:border-[#4F46E5]',
       onClick: () => navigate('/reports'),
     },
     {
       label: 'Academy Settings',
       subtitle: 'Branding & permissions',
       icon: Settings,
-      iconBg: 'bg-[#EC4899]',
+      iconBg: 'bg-gradient-to-br from-[#DB2777] to-[#EC4899]',
+      cardBg: 'border-[#FBCFE8]/80 bg-gradient-to-br from-[#FDF2F8] to-white hover:border-[#EC4899]',
       onClick: () => navigate('/settings'),
     },
   ];
 
   return (
-    <div className="space-y-3.5 sm:space-y-4">
-      {/* Compact Growmore Welcome Banner */}
-      <section className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#1E1B4B] via-[#312E81] to-[#4F46E5] p-3.5 sm:p-5 text-white shadow-sm">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl"
-        />
-
-        <div className="relative flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-2.5 sm:gap-3.5 sm:items-center">
+    <div className="space-y-3 sm:space-y-4">
+      {/* Ultra-Slim Colorful Welcome Bar */}
+      <section className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#312E81] via-[#4F46E5] to-[#0EA5E9] px-3.5 py-2.5 sm:px-4 sm:py-3 text-white shadow-sm">
+        <div className="relative flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <AcademyLogoMark
               logoUrl={settings.logoUrl}
               academyName={settings.academyName?.trim() || 'Growmore Academy'}
-              className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl p-1 shadow-sm ring-1 ring-white/25"
-              imgClassName="rounded-lg"
-              fallbackClassName="rounded-lg"
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg p-0.5 shadow-xs ring-1 ring-white/30 shrink-0"
+              imgClassName="rounded-md"
+              fallbackClassName="rounded-md"
             />
-            <div className="min-w-0 space-y-0.5 sm:space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="font-semibold text-white">
-                  {settings.academyName?.trim() || 'Growmore Academy'}
-                </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white truncate">
+                <span className="truncate">Welcome, {session.name}</span>
                 <span className="text-white/50">·</span>
-                <span className="font-medium text-[#BAE6FD]">{campusLabel}</span>
-                {currentYear && (
-                  <span className="text-white/75">· Session {currentYear.name}</span>
-                )}
+                <span className="text-[#BAE6FD] truncate">{campusLabel}</span>
               </div>
-              <h1 className="font-display text-lg sm:text-2xl font-bold tracking-tight text-white leading-tight">
-                Dashboard
-              </h1>
-              <p className="max-w-2xl text-[11px] sm:text-xs text-[#E0E7FF] leading-snug">
-                Welcome, {session.name} · {scopedStudents.length} students across{' '}
-                {scopedClasses.length} classes · {activeTeachersCount} teachers ·{' '}
-                {currentMonthLabel}
-              </p>
+              <div className="text-[10px] sm:text-[11px] text-[#E0E7FF] truncate">
+                {scopedStudents.length} students · {scopedClasses.length} classes · {activeTeachersCount} teachers · {currentMonthLabel}
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigate('/attendance')}
-              className="inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg border border-white/25 bg-white/15 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/25 active:scale-[0.98] cursor-pointer"
-            >
-              <CheckSquare className="h-3.5 w-3.5" />
-              <span>Attendance</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openAddStudentModal()}
-              className="inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-[#1E1B4B] shadow-xs transition-colors hover:bg-[#F4F7FB] active:scale-[0.98] cursor-pointer"
-            >
-              <UserPlus className="h-3.5 w-3.5 text-[#4F46E5]" />
-              <span>Add Student</span>
-            </button>
-          </div>
+          {currentYear && (
+            <span className="hidden sm:inline-flex items-center rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-medium text-[#E0F2FE] ring-1 ring-white/20 shrink-0">
+              Session {currentYear.name}
+            </span>
+          )}
         </div>
       </section>
 
@@ -451,6 +439,7 @@ export function AcademyDashboard() {
             subtext={`${scopedStudents.length - activeStudents.length} inactive/archived`}
             icon={UserCheck}
             tone="purple"
+            progress={activeStudentsPct}
             onClick={() => navigate('/students')}
           />
           <StatCard
@@ -459,6 +448,7 @@ export function AcademyDashboard() {
             subtext={`${todayPresent + todayLate}/${todayAttendance.length} marked · ${formatDate(todayIso)}`}
             icon={CalendarCheck}
             tone="green"
+            progress={attendancePct}
             onClick={() => navigate('/attendance')}
           />
           <StatCard
@@ -482,15 +472,16 @@ export function AcademyDashboard() {
             value={formatCurrency(finance.expectedMonthlyIncome, settings.currencySymbol)}
             subtext={`Prev dues: ${formatCurrency(finance.previousOutstandingBilled, settings.currencySymbol)}`}
             icon={Wallet}
-            tone="blue"
+            tone="default"
             onClick={() => navigate('/finance')}
           />
           <StatCard
             label="Monthly Collected Fees"
             value={formatCurrency(finance.actualCashCollected, settings.currencySymbol)}
-            subtext="Cash, JazzCash & Easypaisa"
+            subtext={`${collectionPct}% collected · Cash, JazzCash & Easypaisa`}
             icon={Banknote}
             tone="green"
+            progress={collectionPct}
             onClick={() => navigate('/finance')}
           />
           <StatCard
@@ -513,10 +504,10 @@ export function AcademyDashboard() {
         </div>
       </div>
 
-      {/* Slim Quick Actions Strip */}
+      {/* Slim Colorful Quick Actions Strip */}
       <div className="space-y-2">
         <div className="flex items-center gap-1.5">
-          <Zap className="h-3.5 w-3.5 text-[#4F46E5]" />
+          <Zap className="h-3.5 w-3.5 text-[#F97316]" />
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
             Quick Actions
           </h2>
@@ -530,7 +521,7 @@ export function AcademyDashboard() {
                 key={action.label}
                 type="button"
                 onClick={action.onClick}
-                className="group flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white p-2.5 text-left shadow-[0_1px_4px_rgba(15,23,42,0.03)] transition-all duration-150 hover:border-[#4F46E5]/45 hover:shadow-sm cursor-pointer"
+                className={`group flex items-center gap-2 rounded-xl border p-2.5 text-left shadow-[0_2px_8px_rgba(30,27,75,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm cursor-pointer ${action.cardBg}`}
               >
                 <span
                   className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white shadow-xs transition-transform duration-150 group-hover:scale-105 ${action.iconBg}`}

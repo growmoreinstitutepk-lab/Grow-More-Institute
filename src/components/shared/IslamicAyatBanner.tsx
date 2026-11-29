@@ -73,17 +73,17 @@ export function IslamicAyatBanner({ className = '' }: { className?: string }) {
   return (
     <section
       aria-label="Daily Quranic Inspiration"
-      className={`relative overflow-hidden rounded-xl border border-[#312E81]/20 bg-gradient-to-r from-[#1E1B4B] via-[#2B2670] to-[#3730A3] px-3 py-2 sm:px-4 sm:py-2.5 text-white shadow-xs ${className}`}
+      className={`relative overflow-hidden rounded-xl border border-[#4F46E5]/25 bg-gradient-to-r from-[#2E2674] via-[#4338CA] to-[#0284C7] px-3 py-2 sm:px-4 sm:py-2.5 text-white shadow-xs ${className}`}
     >
       <div className="relative flex flex-col gap-1.5 md:flex-row md:items-center md:justify-between md:gap-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs min-w-0">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-[#A5F3FC] shrink-0">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/20 text-[#BAE6FD] shrink-0">
               <BookOpen className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-1 font-semibold text-white truncate">
-                <Sparkles className="h-3 w-3 text-[#FBBF24] shrink-0" />
+                <Sparkles className="h-3 w-3 text-[#FDE68A] shrink-0" />
                 <span className="truncate">{current.surah}</span>
               </div>
               <div className="text-[10px] text-[#C7D2FE] truncate">{current.theme}</div>

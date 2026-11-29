@@ -352,27 +352,61 @@ export function ReportsCenterPage() {
         }
       />
 
-      {/* 4 Essential Report Category Cards */}
+      {/* 4 Colorful Report Category Cards */}
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 no-print">
         {REPORT_GROUPS.map((item) => {
           const Icon = item.icon;
           const active = group === item.id;
+          const themeMap: Record<
+            ReportGroup,
+            { active: string; idle: string; iconWrapActive: string; iconWrapIdle: string; subActive: string }
+          > = {
+            students: {
+              active: 'border-[#0284C7] bg-gradient-to-br from-[#0284C7] to-[#0EA5E9] text-white shadow-sm',
+              idle: 'border-[#BAE6FD]/70 bg-gradient-to-br from-white to-[#F0F9FF]/70 text-[#0F172A] hover:border-[#0EA5E9]/60',
+              iconWrapActive: 'bg-white/20 text-white',
+              iconWrapIdle: 'bg-[#E0F2FE] text-[#0284C7]',
+              subActive: 'text-[#E0F2FE]',
+            },
+            attendance: {
+              active: 'border-[#059669] bg-gradient-to-br from-[#059669] to-[#10B981] text-white shadow-sm',
+              idle: 'border-[#A7F3D0]/70 bg-gradient-to-br from-white to-[#ECFDF5]/70 text-[#0F172A] hover:border-[#10B981]/60',
+              iconWrapActive: 'bg-white/20 text-white',
+              iconWrapIdle: 'bg-[#D1FAE5] text-[#059669]',
+              subActive: 'text-[#D1FAE5]',
+            },
+            fees: {
+              active: 'border-[#4338CA] bg-gradient-to-br from-[#4338CA] to-[#6366F1] text-white shadow-sm',
+              idle: 'border-[#C7D2FE]/70 bg-gradient-to-br from-white to-[#EEF2FF]/70 text-[#0F172A] hover:border-[#4F46E5]/60',
+              iconWrapActive: 'bg-white/20 text-white',
+              iconWrapIdle: 'bg-[#E0E7FF] text-[#4F46E5]',
+              subActive: 'text-[#E0E7FF]',
+            },
+            complaints: {
+              active: 'border-[#EA580C] bg-gradient-to-br from-[#EA580C] to-[#F97316] text-white shadow-sm',
+              idle: 'border-[#FED7AA]/70 bg-gradient-to-br from-white to-[#FFF7ED]/70 text-[#0F172A] hover:border-[#F97316]/60',
+              iconWrapActive: 'bg-white/20 text-white',
+              iconWrapIdle: 'bg-[#FFEDD5] text-[#EA580C]',
+              subActive: 'text-[#FFEDD5]',
+            },
+          };
+          const t = themeMap[item.id];
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => handleSelectGroup(item.id)}
               className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
-                active
-                  ? 'border-[#5B55F4] bg-gradient-to-br from-[#25205B] to-[#37308B] text-white shadow-sm'
-                  : 'border-[#E2E8F0] bg-white text-[#17233B] hover:border-[#5B55F4]/45'
+                active ? t.active : t.idle
               }`}
             >
-              <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center justify-between gap-1.5">
                 <span className="font-display text-xs sm:text-sm font-bold truncate">{item.title}</span>
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#67E8F9]' : 'text-[#5B55F4]'}`} />
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${active ? t.iconWrapActive : t.iconWrapIdle}`}>
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
               </div>
-              <p className={`mt-1 text-[11px] line-clamp-2 ${active ? 'text-[#E0E7FF]' : 'text-[#64748B]'}`}>
+              <p className={`mt-1 text-[11px] line-clamp-2 ${active ? t.subActive : 'text-[#64748B]'}`}>
                 {item.description}
               </p>
             </button>

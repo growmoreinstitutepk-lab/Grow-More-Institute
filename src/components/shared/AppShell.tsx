@@ -229,12 +229,34 @@ export function AppShell() {
 
   const activePillClass =
     settings.themeAccent === 'cyan'
-      ? 'bg-[#06B6D4] text-white shadow-[0_6px_18px_rgba(6,182,212,0.35)]'
+      ? 'bg-gradient-to-r from-[#0284C7] to-[#06B6D4] text-white shadow-[0_6px_18px_rgba(6,182,212,0.35)]'
       : settings.themeAccent === 'emerald'
-      ? 'bg-[#10B981] text-white shadow-[0_6px_18px_rgba(16,185,129,0.35)]'
+      ? 'bg-gradient-to-r from-[#059669] to-[#10B981] text-white shadow-[0_6px_18px_rgba(16,185,129,0.35)]'
       : settings.themeAccent === 'purple'
-      ? 'bg-[#7C3AED] text-white shadow-[0_6px_18px_rgba(124,58,237,0.35)]'
-      : 'bg-gradient-to-r from-[#4F46E5] to-[#6366F1] text-white shadow-[0_6px_18px_rgba(79,70,229,0.38)]';
+      ? 'bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6] text-white shadow-[0_6px_18px_rgba(124,58,237,0.35)]'
+      : 'bg-gradient-to-r from-[#4F46E5] via-[#6366F1] to-[#0EA5E9] text-white shadow-[0_6px_18px_rgba(79,70,229,0.38)]';
+
+  const getModuleIconTint = (module: ErpModule) => {
+    switch (module) {
+      case 'dashboard':
+      case 'teacher_portal':
+        return 'text-[#38BDF8]';
+      case 'students':
+      case 'add_student':
+        return 'text-[#A5B4FC]';
+      case 'attendance':
+        return 'text-[#34D399]';
+      case 'finance':
+      case 'cash_desk':
+        return 'text-[#FBBF24]';
+      case 'complaints':
+        return 'text-[#FB923C]';
+      case 'reports':
+        return 'text-[#C084FC]';
+      default:
+        return 'text-[#E0E7FF]';
+    }
+  };
 
   const renderNavLink = (item: NavItem, isDrawer = false) => {
     const Icon = item.icon;
@@ -250,9 +272,9 @@ export function AppShell() {
             setMobileOpen(false);
             openAddStudentModal();
           }}
-          className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[#D6D4F5]/85 transition-colors duration-150 hover:bg-white/10 hover:text-white whitespace-nowrap cursor-pointer"
+          className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[#E0E7FF]/90 transition-all duration-150 hover:bg-white/12 hover:text-white whitespace-nowrap cursor-pointer"
         >
-          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Icon className={cn('h-4 w-4 shrink-0', getModuleIconTint(item.module))} aria-hidden="true" />
           {!compactIconsOnly && <span className="truncate">{item.label}</span>}
         </button>
       );
@@ -273,17 +295,20 @@ export function AppShell() {
         title={compactIconsOnly ? item.label : undefined}
         className={() =>
           cn(
-            'group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 whitespace-nowrap',
+            'group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-all duration-150 whitespace-nowrap',
             activeCheck
               ? activePillClass
-              : 'text-[#D6D4F5]/85 hover:bg-white/10 hover:text-white'
+              : 'text-[#E0E7FF]/85 hover:bg-white/12 hover:text-white'
           )
         }
       >
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <Icon
+          className={cn('h-4 w-4 shrink-0', activeCheck ? 'text-white' : getModuleIconTint(item.module))}
+          aria-hidden="true"
+        />
         {!compactIconsOnly && <span className="truncate">{item.label}</span>}
         {!compactIconsOnly && item.module === 'complaints' && pendingComplaintsCount > 0 && (
-          <span className="ml-auto inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-[#F59E0B] px-1 text-[10px] font-bold text-[#1E1B4B] tabular-nums">
+          <span className="ml-auto inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-gradient-to-r from-[#F97316] to-[#FB7185] px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
             {pendingComplaintsCount}
           </span>
         )}
@@ -294,14 +319,14 @@ export function AppShell() {
   const renderSidebarContent = (isDrawer = false) => {
     const compactIconsOnly = collapsed && !isDrawer;
     return (
-      <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#1E1B4B] via-[#191642] to-[#131036] text-white">
+      <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#1E1B4B] via-[#2B2670] to-[#3730A3] text-white shadow-xl">
         {/* Slim Brand Header */}
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/10 px-3">
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/12 bg-white/5 px-3">
           <div className="flex items-center gap-2 min-w-0">
             <AcademyLogoMark
               logoUrl={settings.logoUrl}
               academyName={academyName}
-              className="h-8 w-8 rounded-lg p-0.5 shadow-sm ring-1 ring-white/20"
+              className="h-8 w-8 rounded-lg p-0.5 shadow-sm ring-1 ring-[#38BDF8]/40"
               imgClassName="rounded-md"
               fallbackClassName="rounded-md"
             />
@@ -310,7 +335,7 @@ export function AppShell() {
                 <div className="truncate font-display text-[13px] font-bold tracking-tight text-white">
                   {academyName}
                 </div>
-                <div className="truncate text-[10px] text-[#C7D2FE]">
+                <div className="truncate text-[10px] text-[#7DD3FC] font-medium">
                   {adminMode ? activeCampusLabel : 'Teacher Portal'}
                 </div>
               </div>
@@ -414,11 +439,11 @@ export function AppShell() {
         </nav>
 
         {/* Anchored Bottom User Profile & Sign Out */}
-        <div className="shrink-0 border-t border-white/10 bg-[#1B1746]/85 p-2 space-y-1.5">
+        <div className="shrink-0 border-t border-white/12 bg-[#1B1746]/80 p-2 space-y-1.5">
           {!compactIconsOnly ? (
             <>
               <div className="flex items-center gap-2 px-1">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-[10px] font-bold text-white ring-1 ring-white/20 overflow-hidden">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4F46E5] to-[#0EA5E9] text-[10px] font-bold text-white ring-1 ring-white/25 overflow-hidden">
                   {session.avatarUrl ? (
                     <img
                       src={session.avatarUrl}
@@ -477,7 +502,7 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-[100dvh] overflow-x-clip bg-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-[100dvh] overflow-x-clip bg-[#F4F7FC] text-[#0F172A]">
       {/* Fixed Desktop Sidebar */}
       <aside
         className={cn(
@@ -508,15 +533,16 @@ export function AppShell() {
           collapsed ? 'lg:pl-[68px]' : 'lg:pl-[224px]'
         )}
       >
-        {/* Slim Sticky Top Navigation Bar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs no-print">
+        {/* Slim Colorful Sticky Top Navigation Bar */}
+        <header className="sticky top-0 z-30 border-b border-[#E0E7FF] bg-white/95 backdrop-blur-xs shadow-[0_1px_8px_rgba(79,70,229,0.05)] no-print">
+          <div className="h-[2px] w-full bg-gradient-to-r from-[#4F46E5] via-[#0EA5E9] to-[#F97316]" aria-hidden="true" />
           <div className="flex h-12 items-center justify-between gap-2 px-3 sm:px-4 lg:px-5">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               {/* Mobile drawer button */}
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-800 hover:bg-slate-50 cursor-pointer shrink-0"
+                className="lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E0E7FF] bg-[#F5F7FF] text-[#4F46E5] hover:bg-[#EEF2FF] cursor-pointer shrink-0"
                 aria-label="Open menu"
               >
                 <Menu className="h-4 w-4" />
@@ -656,8 +682,8 @@ export function AppShell() {
               </button>
 
               {/* Dynamic Date Display */}
-              <div className="hidden lg:inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-medium text-slate-700 whitespace-nowrap">
-                <Calendar className="h-3.5 w-3.5 text-[#4F46E5]" aria-hidden="true" />
+              <div className="hidden lg:inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#BAE6FD]/80 bg-[#F0F9FF] px-2.5 text-[11px] font-medium text-[#0369A1] whitespace-nowrap">
+                <Calendar className="h-3.5 w-3.5 text-[#0EA5E9]" aria-hidden="true" />
                 <span>{getFormattedToday()}</span>
               </div>
 
@@ -686,7 +712,7 @@ export function AppShell() {
                     aria-label="Portal Switcher"
                     value={normalizedRole}
                     onChange={(e) => handleRoleSwitch(e.target.value as UserRole)}
-                    className="h-8 rounded-lg border border-[#4F46E5]/30 bg-[#EEF2FF] pl-6 pr-2.5 text-xs font-semibold text-[#1E1B4B] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] cursor-pointer"
+                    className="h-8 rounded-lg border border-[#C7D2FE] bg-[#EEF2FF] pl-6 pr-2.5 text-xs font-semibold text-[#312E81] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] cursor-pointer"
                   >
                     {PRIMARY_ROLES.map((r) => (
                       <option key={r} value={r}>
@@ -704,12 +730,12 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => setNotifOpen((o) => !o)}
-                  className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+                  className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-800 hover:bg-[#F5F7FF] hover:border-[#C7D2FE] transition-colors cursor-pointer"
                   aria-label="Notifications"
                 >
-                  <Bell className="h-4 w-4" />
+                  <Bell className="h-4 w-4 text-[#4F46E5]" />
                   {notices.length + pendingComplaintsCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[9px] font-bold text-white tabular-nums">
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-gradient-to-r from-[#F97316] to-[#FB7185] px-1 text-[9px] font-bold text-white tabular-nums shadow-xs">
                       {notices.length + pendingComplaintsCount}
                     </span>
                   )}
@@ -858,7 +884,7 @@ export function AppShell() {
       {/* Slim Mobile App Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Quick Navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 grid h-[52px] grid-cols-5 items-center border-t border-slate-200 bg-white/95 backdrop-blur-xs px-1 lg:hidden no-print"
+        className="fixed bottom-0 left-0 right-0 z-30 grid h-[54px] grid-cols-5 items-center border-t border-[#E0E7FF] bg-white/95 backdrop-blur-xs px-1 shadow-[0_-2px_12px_rgba(30,27,75,0.06)] lg:hidden no-print"
       >
         {[
           { label: 'Home', to: adminMode ? '/dashboard' : '/teacher-portal', icon: LayoutDashboard },
@@ -874,11 +900,18 @@ export function AppShell() {
               type="button"
               onClick={() => navigate(item.to)}
               className={cn(
-                'flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium cursor-pointer transition-colors',
-                isAct ? 'text-[#4F46E5] font-semibold' : 'text-slate-500'
+                'flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium cursor-pointer transition-all',
+                isAct ? 'text-[#4F46E5] font-bold' : 'text-slate-500 hover:text-[#312E81]'
               )}
             >
-              <Icon className="h-4 w-4" />
+              <span
+                className={cn(
+                  'inline-flex h-6 w-10 items-center justify-center rounded-full transition-colors',
+                  isAct ? 'bg-gradient-to-r from-[#EEF2FF] to-[#E0F2FE] text-[#4F46E5]' : ''
+                )}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
               <span>{item.label}</span>
             </button>
           );
@@ -887,11 +920,18 @@ export function AppShell() {
           type="button"
           onClick={() => setMobileOpen(true)}
           className={cn(
-            'flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium cursor-pointer transition-colors',
-            mobileOpen ? 'text-[#4F46E5] font-semibold' : 'text-slate-500'
+            'flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium cursor-pointer transition-all',
+            mobileOpen ? 'text-[#4F46E5] font-bold' : 'text-slate-500 hover:text-[#312E81]'
           )}
         >
-          <Menu className="h-4 w-4" />
+          <span
+            className={cn(
+              'inline-flex h-6 w-10 items-center justify-center rounded-full transition-colors',
+              mobileOpen ? 'bg-gradient-to-r from-[#EEF2FF] to-[#E0F2FE] text-[#4F46E5]' : ''
+            )}
+          >
+            <Menu className="h-4 w-4" />
+          </span>
           <span>Menu</span>
         </button>
       </nav>

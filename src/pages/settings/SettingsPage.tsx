@@ -370,8 +370,8 @@ export function SettingsPage() {
         {/* Academy Branding, Profile & Theme */}
         <TabsContent value="academy" className="space-y-4">
           {/* Dedicated Academy Branding Card */}
-          <Card className="overflow-hidden border-[#E2E8F0]">
-            <CardHeader className="border-b border-[#E2E8F0]/80 bg-gradient-to-r from-[#F8FAFC] to-white">
+          <Card className="overflow-hidden border-[#E0E7FF]">
+            <CardHeader className="border-b border-[#E0E7FF]/80 bg-gradient-to-r from-[#EEF2FF]/75 via-[#F0F9FF]/60 to-white">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-[#1E1B4B]">
@@ -404,7 +404,7 @@ export function SettingsPage() {
                     </div>
 
                     {/* Simulated Sidebar / Login Lockup Preview */}
-                    <div className="flex items-center gap-3.5 rounded-xl bg-gradient-to-r from-[#1E1B4B] to-[#312E81] p-3.5 text-white shadow-sm">
+                    <div className="flex items-center gap-3.5 rounded-xl bg-gradient-to-r from-[#312E81] via-[#4F46E5] to-[#0EA5E9] p-3.5 text-white shadow-sm">
                       <AcademyLogoMark
                         logoUrl={pendingLogoUrl}
                         academyName={brandingName.trim() || 'Growmore Academy'}

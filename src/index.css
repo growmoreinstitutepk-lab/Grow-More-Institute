@@ -10,11 +10,12 @@
   --color-navy-950: #1E1B4B;
   --color-navy-900: #312E81;
   --color-royal-600: #4F46E5;
-  --color-blue-500: #3B82F6;
-  --color-cyan-500: #06B6D4;
-  --color-purple-500: #8B5CF6;
+  --color-indigo-500: #6366F1;
+  --color-sky-500: #0EA5E9;
+  --color-coral-500: #F97316;
+  --color-purple-500: #7C3AED;
   --color-pink-500: #EC4899;
-  --color-canvas: #F8FAFC;
+  --color-canvas: #F4F7FC;
   --color-surface: #FFFFFF;
   --color-ink: #0F172A;
   --color-muted: #64748B;
@@ -28,7 +29,7 @@
   html, body {
     font-family: var(--font-sans);
     color: #0F172A;
-    background-color: #F8FAFC;
+    background-color: #F4F7FC;
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }

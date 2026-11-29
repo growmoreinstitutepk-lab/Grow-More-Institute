@@ -292,10 +292,10 @@ export function CashDeskPage() {
                     key={stu.id}
                     type="button"
                     onClick={() => setSelectedStudentId(stu.id)}
-                    className={`w-full rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${
+                    className={`w-full rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
                       active
-                        ? 'border-[#2563EB] bg-[#EFF6FF]'
-                        : 'border-[#E2E8F0] bg-white hover:bg-[#F8FAFC]'
+                        ? 'border-[#4F46E5] bg-gradient-to-r from-[#EEF2FF] to-[#F0F9FF] shadow-xs'
+                        : 'border-[#E2E8F0] bg-white hover:border-[#4F46E5]/35 hover:bg-[#F8FAFC]'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs">
@@ -339,7 +339,7 @@ export function CashDeskPage() {
                   <StatusBadge label={ledgerSummary.displayFeeStatus} />
                 </CardHeader>
                 <CardContent className="space-y-3.5">
-                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 sm:p-3 sm:grid-cols-5 text-xs">
+                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#C7D2FE]/70 bg-gradient-to-r from-[#F0F9FF] via-[#F8FAFC] to-[#EEF2FF]/70 p-2.5 sm:p-3 sm:grid-cols-5 text-xs">
                     <div>
                       <div className="text-[#64748B]">Monthly Fee</div>
                       <div className="mt-0.5 font-mono font-bold tabular-nums">
@@ -656,14 +656,20 @@ export function CashDeskPage() {
 
       {/* Collection History & Closing Summary */}
       <Card className="no-print">
-        <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardHeader className="flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Recent Receipts &amp; Method Summary</CardTitle>
-            <CardDescription>
-              Cash: {formatCurrency(totalCashInHand, settings.currencySymbol)} · JazzCash:{' '}
-              {formatCurrency(totalJazzCash, settings.currencySymbol)} · Easypaisa:{' '}
-              {formatCurrency(totalEasypaisa, settings.currencySymbol)}
-            </CardDescription>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#6EE7B7]/60 bg-[#ECFDF5] px-2 py-0.5 text-[#047857] font-mono tabular-nums">
+                Cash: {formatCurrency(totalCashInHand, settings.currencySymbol)}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#FDA4AF]/60 bg-[#FFF1F2] px-2 py-0.5 text-[#BE123C] font-mono tabular-nums">
+                JazzCash: {formatCurrency(totalJazzCash, settings.currencySymbol)}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#7DD3FC]/60 bg-[#F0F9FF] px-2 py-0.5 text-[#0369A1] font-mono tabular-nums">
+                Easypaisa: {formatCurrency(totalEasypaisa, settings.currencySymbol)}
+              </span>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">

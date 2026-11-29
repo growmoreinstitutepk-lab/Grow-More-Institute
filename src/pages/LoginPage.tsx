@@ -123,19 +123,19 @@ export function LoginPage() {
   const academyTagline = settings.tagline?.trim() || 'Inspiring Excellence, Shaping Futures';
 
   return (
-    <div className="flex min-h-[100dvh] flex-col lg:flex-row bg-[#F8FAFC]">
-      {/* Brand Panel (Slim & compact on mobile, full hero showcase on desktop) */}
-      <div className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-[#1E1B4B] via-[#2B2670] to-[#4F46E5] px-4 py-3.5 text-white sm:px-6 sm:py-4 lg:w-[44%] lg:p-10">
+    <div className="flex min-h-[100dvh] flex-col lg:flex-row bg-[#F4F7FC]">
+      {/* Brand Panel (Slim & compact on mobile, vibrant Royal Indigo -> Sky showcase on desktop) */}
+      <div className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-[#312E81] via-[#4F46E5] to-[#0EA5E9] px-4 py-3.5 text-white sm:px-6 sm:py-4 lg:w-[44%] lg:p-10">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-14 -top-14 h-52 w-52 rounded-full bg-white/10 blur-3xl"
+          className="pointer-events-none absolute -right-14 -top-14 h-52 w-52 rounded-full bg-white/15 blur-3xl"
         />
 
         <div className="relative flex items-center gap-2.5 sm:gap-3">
           <AcademyLogoMark
             logoUrl={settings.logoUrl}
             academyName={academyName}
-            className="h-9 w-9 sm:h-11 sm:w-11 lg:h-12 lg:w-12 rounded-xl p-0.5 shadow-md ring-1 ring-white/25"
+            className="h-9 w-9 sm:h-11 sm:w-11 lg:h-12 lg:w-12 rounded-xl p-0.5 shadow-md ring-1 ring-white/30"
             imgClassName="rounded-lg"
             fallbackClassName="rounded-lg"
           />
@@ -143,7 +143,7 @@ export function LoginPage() {
             <div className="truncate font-display text-sm sm:text-base lg:text-lg font-bold tracking-tight text-white">
               {academyName}
             </div>
-            <div className="truncate text-[11px] text-[#C7D2FE]">{academyTagline}</div>
+            <div className="truncate text-[11px] text-[#E0F2FE]">{academyTagline}</div>
           </div>
         </div>
 
@@ -157,23 +157,23 @@ export function LoginPage() {
             Firebase persistence.
           </p>
 
-          <div className="grid grid-cols-3 gap-3 pt-4 border-t border-white/15 max-w-md text-xs">
-            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-xs">
+          <div className="grid grid-cols-3 gap-3 pt-4 border-t border-white/20 max-w-md text-xs">
+            <div className="rounded-xl bg-white/15 p-3 backdrop-blur-xs border border-white/15">
               <div className="font-mono text-sm font-bold text-[#6EE7B7]">Live Sync</div>
-              <div className="mt-0.5 text-[#E0E7FF]">Cloud Firestore</div>
+              <div className="mt-0.5 text-[#E0F2FE]">Cloud Firestore</div>
             </div>
-            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-xs">
-              <div className="font-mono text-sm font-bold text-white">2 Portals</div>
-              <div className="mt-0.5 text-[#E0E7FF]">Admin &amp; Teacher</div>
+            <div className="rounded-xl bg-white/15 p-3 backdrop-blur-xs border border-white/15">
+              <div className="font-mono text-sm font-bold text-[#FDE68A]">2 Portals</div>
+              <div className="mt-0.5 text-[#E0F2FE]">Admin &amp; Teacher</div>
             </div>
-            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-xs">
-              <div className="font-mono text-sm font-bold text-[#A5B4FC]">Mobile Ready</div>
-              <div className="mt-0.5 text-[#E0E7FF]">Installable PWA</div>
+            <div className="rounded-xl bg-white/15 p-3 backdrop-blur-xs border border-white/15">
+              <div className="font-mono text-sm font-bold text-[#BAE6FD]">Mobile Ready</div>
+              <div className="mt-0.5 text-[#E0F2FE]">Installable PWA</div>
             </div>
           </div>
         </div>
 
-        <div className="relative hidden lg:flex items-center gap-2 text-xs text-[#E0E7FF]">
+        <div className="relative hidden lg:flex items-center gap-2 text-xs text-[#E0F2FE]">
           <ShieldCheck className="h-4 w-4 text-[#6EE7B7] shrink-0" />
           <span>{academyName} Management System · Secured by Firebase Authentication</span>
         </div>
@@ -181,23 +181,23 @@ export function LoginPage() {
 
       {/* Right Sign-In Card */}
       <div className="flex flex-1 items-start sm:items-center justify-center p-3.5 sm:p-6 lg:p-10">
-        <div className="w-full max-w-md space-y-3.5 sm:space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
+        <div className="w-full max-w-md space-y-3.5 sm:space-y-4 rounded-xl border border-[#E0E7FF] bg-white p-4 sm:p-6 shadow-[0_6px_24px_rgba(79,70,229,0.07)]">
           <div>
             <h2 className="font-display text-base sm:text-lg font-bold text-[#1E1B4B]">
               Sign in to {academyName}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-600">
               Sign in with Google or your Academy Email &amp; Password.
             </p>
           </div>
 
-          <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] text-slate-600">
+          <div className="flex items-start gap-2 rounded-lg border border-[#C7D2FE]/80 bg-gradient-to-r from-[#EEF2FF] to-[#F0F9FF] px-2.5 py-2 text-[11px] text-slate-700">
             <div className="flex items-center gap-1 pt-0.5 shrink-0 text-[#4F46E5]">
               <ShieldCheck className="h-3.5 w-3.5" />
-              <GraduationCap className="h-3.5 w-3.5" />
+              <GraduationCap className="h-3.5 w-3.5 text-[#0EA5E9]" />
             </div>
             <span>
-              Verified accounts open either the <strong className="text-[#1E1B4B]">Super Admin</strong> console or your <strong className="text-[#1E1B4B]">Teacher Portal</strong>.
+              Verified accounts open either the <strong className="text-[#1E1B4B]">Super Admin</strong> console or your <strong className="text-[#0369A1]">Teacher Portal</strong>.
             </span>
           </div>
 

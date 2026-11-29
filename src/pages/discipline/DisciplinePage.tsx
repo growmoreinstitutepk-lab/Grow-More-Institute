@@ -320,7 +320,7 @@ export function DisciplinePage() {
       </div>
 
       {/* Filters */}
-      <Card>
+      <Card className="border-[#E0E7FF]">
         <CardContent className="grid grid-cols-2 gap-2 p-2.5 sm:p-3.5 sm:grid-cols-5">
           <div className="relative col-span-2 sm:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
@@ -401,7 +401,16 @@ export function DisciplinePage() {
                       ? 'Pending'
                       : 'Resolved';
                   return (
-                    <div key={rec.id} className="p-3 space-y-2">
+                    <div
+                      key={rec.id}
+                      className={`p-3 space-y-2 ${
+                        normStatus === 'resolved'
+                          ? 'bg-[#ECFDF5]/25'
+                          : normStatus === 'in_progress'
+                          ? 'bg-[#FFF7ED]/30'
+                          : 'bg-[#FFF1F2]/20'
+                      }`}
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#0B1736]">
@@ -524,7 +533,7 @@ export function DisciplinePage() {
                             </div>
                             <div className="text-xs text-[#64748B] mt-0.5">{rec.description}</div>
                             {rec.staffNotes && (
-                              <div className="mt-1 rounded-lg bg-[#EFF6FF] px-2.5 py-1 text-[11px] text-[#1D4ED8]">
+                              <div className="mt-1 rounded-lg bg-[#EEF2FF] px-2.5 py-1 text-[11px] text-[#3730A3]">
                                 Note: {rec.staffNotes} · <span className="text-[#64748B]">By {rec.recordedBy}</span>
                               </div>
                             )}

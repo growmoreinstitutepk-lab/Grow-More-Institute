@@ -50,7 +50,7 @@ export function TabsList({
     <div
       role="tablist"
       className={cn(
-        'inline-flex max-w-full overflow-x-auto flex-nowrap sm:flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5',
+        'inline-flex max-w-full overflow-x-auto flex-nowrap sm:flex-wrap items-center gap-1 rounded-xl border border-[#E0E7FF] bg-[#EEF2FF]/65 p-1',
         className
       )}
     >
@@ -78,10 +78,10 @@ export function TabsTrigger({
       aria-selected={isActive}
       onClick={() => onSelect(value)}
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]',
+        'inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]',
         isActive
-          ? 'bg-white text-[#1E1B4B] shadow-xs border border-slate-200/80'
-          : 'text-[#64748B] hover:text-[#0F172A]',
+          ? 'bg-gradient-to-r from-[#4F46E5] to-[#0EA5E9] text-white shadow-xs'
+          : 'text-[#475569] hover:bg-white/70 hover:text-[#1E1B4B]',
         className
       )}
     >

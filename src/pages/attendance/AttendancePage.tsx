@@ -312,31 +312,31 @@ export function AttendancePage() {
         }
       />
 
-      {/* Slim 6-Tile Attendance Summary Strip */}
+      {/* Slim 6-Tile Colorful Attendance Summary Strip */}
       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2">
-        <div className="rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-2 text-center shadow-xs">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Total</div>
-          <div className="font-mono text-sm sm:text-base font-bold text-[#1E40AF] tabular-nums">{draftSummary.total}</div>
+        <div className="rounded-xl border border-[#7DD3FC]/55 bg-gradient-to-br from-[#F0F9FF] to-[#E0F2FE]/65 px-2.5 py-2 text-center shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#0369A1]">Total</div>
+          <div className="font-mono text-sm sm:text-base font-bold text-[#0284C7] tabular-nums">{draftSummary.total}</div>
         </div>
-        <div className="rounded-xl border border-[#16A34A]/25 bg-[#F0FDF4]/60 px-2.5 py-2 text-center shadow-xs">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#15803D]">Present</div>
-          <div className="font-mono text-sm sm:text-base font-bold text-[#16A34A] tabular-nums">{draftSummary.present}</div>
+        <div className="rounded-xl border border-[#6EE7B7]/60 bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5]/65 px-2.5 py-2 text-center shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#047857]">Present</div>
+          <div className="font-mono text-sm sm:text-base font-bold text-[#10B981] tabular-nums">{draftSummary.present}</div>
         </div>
-        <div className="rounded-xl border border-[#DC2626]/25 bg-[#FEF2F2]/60 px-2.5 py-2 text-center shadow-xs">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#B91C1C]">Absent</div>
-          <div className="font-mono text-sm sm:text-base font-bold text-[#DC2626] tabular-nums">{draftSummary.absent}</div>
+        <div className="rounded-xl border border-[#FDA4AF]/60 bg-gradient-to-br from-[#FFF1F2] to-[#FFE4E6]/65 px-2.5 py-2 text-center shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#BE123C]">Absent</div>
+          <div className="font-mono text-sm sm:text-base font-bold text-[#E11D48] tabular-nums">{draftSummary.absent}</div>
         </div>
-        <div className="rounded-xl border border-[#D97706]/25 bg-[#FFFBEB]/60 px-2.5 py-2 text-center shadow-xs">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#B45309]">Late</div>
-          <div className="font-mono text-sm sm:text-base font-bold text-[#D97706] tabular-nums">{draftSummary.late}</div>
+        <div className="rounded-xl border border-[#FDBA74]/60 bg-gradient-to-br from-[#FFF7ED] to-[#FFEDD5]/65 px-2.5 py-2 text-center shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#C2410C]">Late</div>
+          <div className="font-mono text-sm sm:text-base font-bold text-[#EA580C] tabular-nums">{draftSummary.late}</div>
         </div>
-        <div className="rounded-xl border border-[#4F46E5]/25 bg-[#EEF2FF]/60 px-2.5 py-2 text-center shadow-xs">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#4338CA]">Leave</div>
-          <div className="font-mono text-sm sm:text-base font-bold text-[#4F46E5] tabular-nums">{draftSummary.leave}</div>
+        <div className="rounded-xl border border-[#C4B5FD]/60 bg-gradient-to-br from-[#F5F3FF] to-[#EDE9FE]/65 px-2.5 py-2 text-center shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6D28D9]">Leave</div>
+          <div className="font-mono text-sm sm:text-base font-bold text-[#7C3AED] tabular-nums">{draftSummary.leave}</div>
         </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-2 text-center shadow-xs">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Rate %</div>
-          <div className="font-mono text-sm sm:text-base font-bold text-[#1E1B4B] tabular-nums">{draftSummary.pct}%</div>
+        <div className="rounded-xl border border-[#A5B4FC]/60 bg-gradient-to-br from-[#EEF2FF] to-[#E0E7FF]/65 px-2.5 py-2 text-center shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#3730A3]">Rate %</div>
+          <div className="font-mono text-sm sm:text-base font-bold text-[#4F46E5] tabular-nums">{draftSummary.pct}%</div>
         </div>
       </div>
 
@@ -440,7 +440,7 @@ export function AttendancePage() {
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8FAFC] px-3 py-1.5 text-[11px] text-[#475569]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E0E7FF]/70 bg-gradient-to-r from-[#EEF2FF]/60 via-[#F8FAFC] to-[#F0F9FF]/60 px-3 py-1.5 text-[11px] text-[#475569]">
                 <span className="font-medium">
                   Codes: <strong className="text-[#16A34A]">P</strong> = Present ·{' '}
                   <strong className="text-[#DC2626]">A</strong> = Absent ·{' '}
@@ -474,7 +474,7 @@ export function AttendancePage() {
           ) : (
             <Card className="print-full-width overflow-hidden">
               <CardContent className="p-0">
-                <div className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-1.5 border-b border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#64748B] sm:px-4">
+                <div className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-1.5 border-b border-[#E0E7FF] bg-gradient-to-r from-[#EEF2FF]/80 via-[#F0F9FF]/80 to-[#F8FAFC] px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#3730A3] sm:px-4">
                   <span>Roll</span>
                   <span>Student</span>
                   <span className="text-right">Status</span>
@@ -601,9 +601,9 @@ export function AttendancePage() {
                       }}
                       className={`rounded-xl border p-1.5 sm:p-2.5 text-left transition-all cursor-pointer ${
                         isActive
-                          ? 'border-[#2563EB] bg-[#EFF6FF] ring-2 ring-[#2563EB]/30'
+                          ? 'border-[#4F46E5] bg-gradient-to-br from-[#EEF2FF] to-[#E0F2FE] ring-2 ring-[#4F46E5]/30'
                           : cell.pct !== null
-                          ? 'border-[#E2E8F0] bg-white hover:border-[#2563EB]/40'
+                          ? 'border-[#C7D2FE]/60 bg-gradient-to-br from-white to-[#F0F9FF]/55 hover:border-[#4F46E5]/45'
                           : 'border-[#F1F5F9] bg-[#F8FAFC] text-[#94A3B8]'
                       }`}
                     >

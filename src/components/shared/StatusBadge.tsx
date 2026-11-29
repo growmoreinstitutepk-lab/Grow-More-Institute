@@ -8,33 +8,33 @@ const TONE_MAP: Record<
   { text: string; bg: string; border: string; Icon: typeof CheckCircle2 }
 > = {
   success: {
-    text: 'text-[#15803D]',
-    bg: 'bg-[#16A34A]/10',
-    border: 'border-[#16A34A]/25',
+    text: 'text-[#047857]',
+    bg: 'bg-[#10B981]/12',
+    border: 'border-[#10B981]/30',
     Icon: CheckCircle2,
   },
   warning: {
-    text: 'text-[#B45309]',
-    bg: 'bg-[#F59E0B]/12',
-    border: 'border-[#F59E0B]/30',
+    text: 'text-[#C2410C]',
+    bg: 'bg-[#F97316]/12',
+    border: 'border-[#F97316]/30',
     Icon: Clock,
   },
   danger: {
-    text: 'text-[#B91C1C]',
-    bg: 'bg-[#DC2626]/10',
-    border: 'border-[#DC2626]/25',
+    text: 'text-[#BE123C]',
+    bg: 'bg-[#F43F5E]/12',
+    border: 'border-[#F43F5E]/30',
     Icon: AlertCircle,
   },
   info: {
-    text: 'text-[#1D4ED8]',
-    bg: 'bg-[#2563EB]/10',
-    border: 'border-[#2563EB]/25',
+    text: 'text-[#0369A1]',
+    bg: 'bg-[#0EA5E9]/12',
+    border: 'border-[#0EA5E9]/30',
     Icon: ShieldAlert,
   },
   neutral: {
-    text: 'text-[#475569]',
-    bg: 'bg-[#F1F5F9]',
-    border: 'border-[#CBD5E1]',
+    text: 'text-[#4338CA]',
+    bg: 'bg-[#EEF2FF]',
+    border: 'border-[#C7D2FE]',
     Icon: MinusCircle,
   },
 };
