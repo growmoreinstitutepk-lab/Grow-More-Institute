@@ -1,6 +1,12 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  enableNetwork,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+} from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import bundledConfig from '../../firebase-applet-config.json';
 
@@ -30,10 +36,24 @@ export const firebaseConfig = {
 
 export const app = getApps().length > 0 ? getApp() : initializeApp(resolvedConfig);
 export const auth = getAuth(app);
-export const db =
-  resolvedDatabaseId && resolvedDatabaseId !== '(default)'
-    ? getFirestore(app, resolvedDatabaseId)
-    : getFirestore(app);
+
+function createFirestoreClient() {
+  const targetDbId =
+    resolvedDatabaseId && resolvedDatabaseId !== '(default)' ? resolvedDatabaseId : undefined;
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+      },
+      targetDbId
+    );
+  } catch {
+    return targetDbId ? getFirestore(app, targetDbId) : getFirestore(app);
+  }
+}
+
+export const db = createFirestoreClient();
 export const storage = getStorage(app);
 
 export const googleProvider = new GoogleAuthProvider();
@@ -65,6 +85,17 @@ export interface FirestoreErrorInfo {
   };
 }
 
+export function isFirestoreOfflineError(error: unknown): boolean {
+  const code = (error as { code?: string })?.code ?? '';
+  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return (
+    code === 'unavailable' ||
+    msg.includes('the client is offline') ||
+    msg.includes('could not reach cloud firestore backend') ||
+    msg.includes('network error')
+  );
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
@@ -94,12 +125,15 @@ export function handleFirestoreError(
 let connectionTested = false;
 export async function testConnection(): Promise<void> {
   if (connectionTested) return;
-  connectionTested = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
+    connectionTested = true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
+    if (isFirestoreOfflineError(error)) {
       console.error('Please check your Firebase configuration. Firestore client is offline.');
+      await enableNetwork(db).catch(() => undefined);
+    } else {
+      connectionTested = true;
     }
   }
 }

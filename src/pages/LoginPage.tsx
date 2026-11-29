@@ -12,9 +12,11 @@ import {
   GraduationCap,
   KeyRound,
   Loader2,
+  RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import { auth, googleProvider } from '@/lib/firebase';
+import { enableNetwork } from 'firebase/firestore';
+import { auth, db, googleProvider } from '@/lib/firebase';
 import { ROLE_DEFINITIONS } from '@/lib/permissions';
 import { useErpStore } from '@/store/useErpStore';
 import { AcademyLogoMark } from '@/components/shared/AcademyLogoMark';
@@ -202,9 +204,29 @@ export function LoginPage() {
           </div>
 
           {displayError && (
-            <div className="flex items-start gap-2 rounded-lg border border-[#DC2626]/30 bg-[#FEF2F2] p-2.5 text-xs text-[#B91C1C]">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{displayError}</span>
+            <div className="space-y-2 rounded-lg border border-[#DC2626]/30 bg-[#FEF2F2] p-2.5 text-xs text-[#B91C1C]">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span className="break-words">{displayError}</span>
+              </div>
+              {auth.currentUser && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!authReady}
+                  onClick={() => {
+                    setLocalError(null);
+                    void enableNetwork(db).finally(() => {
+                      window.dispatchEvent(new CustomEvent('growmore:retry-sync'));
+                    });
+                  }}
+                  className="h-7 border-[#DC2626]/30 bg-white text-[#B91C1C] hover:bg-[#FEF2F2]"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Retry Connection
+                </Button>
+              )}
             </div>
           )}
 

@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { auth, testConnection } from '@/lib/firebase';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { enableNetwork } from 'firebase/firestore';
+import { auth, db, isFirestoreOfflineError, testConnection } from '@/lib/firebase';
 import { backupAndStripDemoRecordsFromLocalStorage } from '@/lib/demoCleanup';
 import {
   resolveOrBootstrapUser,
@@ -10,8 +11,28 @@ import {
 import { useErpStore } from '@/store/useErpStore';
 import { toast } from 'sonner';
 
+function formatAuthSyncError(err: unknown): string {
+  const rawMsg = err instanceof Error ? err.message : String(err);
+  if (isFirestoreOfflineError(err)) {
+    return 'Could not reach Cloud Firestore. Please check your internet connection or VPN/firewall, then click Retry Connection.';
+  }
+  try {
+    const parsed = JSON.parse(rawMsg) as { error?: string; path?: string };
+    if (parsed?.error) {
+      if (isFirestoreOfflineError(parsed.error)) {
+        return 'Could not reach Cloud Firestore. Please check your internet connection or VPN/firewall, then click Retry Connection.';
+      }
+      return `Unable to load your account (${parsed.path ?? 'profile'}): ${parsed.error}`;
+    }
+  } catch {
+    // Plain error string
+  }
+  return rawMsg;
+}
+
 export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const setAuthUser = useErpStore((s) => s.setAuthUser);
+  const setAuthLoading = useErpStore((s) => s.setAuthLoading);
   const setUserRecord = useErpStore((s) => s.setUserRecord);
   const setAllUsers = useErpStore((s) => s.setAllUsers);
   const clearAuthUser = useErpStore((s) => s.clearAuthUser);
@@ -39,12 +60,17 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     let unsubscribeCollections: (() => void) | null = null;
+    let disposed = false;
 
-    const unsubscribeAuth = onAuthStateChanged(auth, async (fbUser) => {
+    const cleanupCollections = () => {
       if (unsubscribeCollections) {
         unsubscribeCollections();
         unsubscribeCollections = null;
       }
+    };
+
+    const syncUser = async (fbUser: User | null) => {
+      cleanupCollections();
 
       if (!fbUser) {
         clearAuthUser(null);
@@ -52,8 +78,11 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
+        await enableNetwork(db).catch(() => undefined);
         await testConnection();
         const resolved = await resolveOrBootstrapUser(fbUser);
+        if (disposed) return;
+
         if (!resolved) {
           await signOut(auth).catch(() => undefined);
           clearAuthUser(
@@ -78,6 +107,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           onReady: () => setDataLoaded(true),
         });
       } catch (err: unknown) {
+        if (disposed) return;
         const msg = err instanceof Error ? err.message : String(err);
         if (msg === 'ACCOUNT_INACTIVE') {
           await signOut(auth).catch(() => undefined);
@@ -91,20 +121,45 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           );
           return;
         }
-        clearAuthUser(msg);
+        clearAuthUser(formatAuthSyncError(err));
       }
+    };
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (fbUser) => {
+      void syncUser(fbUser);
     });
 
-    return () => {
-      unsubscribeAuth();
-      if (unsubscribeCollections) {
-        unsubscribeCollections();
+    const handleRetrySync = () => {
+      if (auth.currentUser) {
+        setAuthLoading();
+        void syncUser(auth.currentUser);
       }
+    };
+
+    const handleBrowserOnline = () => {
+      if (auth.currentUser && !useErpStore.getState().isAuthenticated) {
+        setAuthLoading();
+        void syncUser(auth.currentUser);
+      } else {
+        void enableNetwork(db).catch(() => undefined);
+      }
+    };
+
+    window.addEventListener('growmore:retry-sync', handleRetrySync);
+    window.addEventListener('online', handleBrowserOnline);
+
+    return () => {
+      disposed = true;
+      window.removeEventListener('growmore:retry-sync', handleRetrySync);
+      window.removeEventListener('online', handleBrowserOnline);
+      unsubscribeAuth();
+      cleanupCollections();
     };
   }, [
     clearAuthUser,
     hydrateSettingsFromFirestore,
     setAllUsers,
+    setAuthLoading,
     setAuthUser,
     setCollectionData,
     setDataLoaded,

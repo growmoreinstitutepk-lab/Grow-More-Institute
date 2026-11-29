@@ -9,6 +9,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  enableNetwork,
   getDoc,
   getDocs,
   onSnapshot,
@@ -26,6 +27,7 @@ import {
   db,
   firebaseConfig,
   handleFirestoreError,
+  isFirestoreOfflineError,
   OperationType,
 } from '@/lib/firebase';
 import {
@@ -151,6 +153,26 @@ export function emailToInviteId(email: string): string {
     .replace(/[^a-z0-9]/g, '_');
 }
 
+async function getDocWithOfflineRetry(ref: ReturnType<typeof doc>) {
+  const delays = [0, 500, 1200];
+  let lastError: unknown;
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i] > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delays[i]));
+      await enableNetwork(db).catch(() => undefined);
+    }
+    try {
+      return await getDoc(ref);
+    } catch (err) {
+      lastError = err;
+      if (!isFirestoreOfflineError(err) || i === delays.length - 1) {
+        throw err;
+      }
+    }
+  }
+  throw lastError;
+}
+
 export async function resolveOrBootstrapUser(
   fbUser: User
 ): Promise<{ session: AuthSession; userRecord: FirestoreUserRecord } | null> {
@@ -162,7 +184,7 @@ export async function resolveOrBootstrapUser(
 
   let userSnap;
   try {
-    userSnap = await getDoc(userRef);
+    userSnap = await getDocWithOfflineRetry(userRef);
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `users/${fbUser.uid}`);
   }
@@ -245,7 +267,7 @@ export async function resolveOrBootstrapUser(
       let resolvedFromInvite = false;
 
       try {
-        const inviteSnap = await getDoc(inviteRef);
+        const inviteSnap = await getDocWithOfflineRetry(inviteRef);
         if (inviteSnap.exists()) {
           const inv = inviteSnap.data() as {
             email: string;
